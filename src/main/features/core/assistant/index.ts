@@ -1,0 +1,79 @@
+import { ipcMain } from 'electron';
+
+import log from '/@/main/logger';
+import type {
+    AssistantChatOptions,
+    AssistantChatResult,
+    AssistantSettings,
+} from '/@/shared/types/assistant';
+
+import {
+    OllamaProvider,
+    readAssistantSettings,
+    writeAssistantSettings,
+} from './ollama-provider';
+
+const provider = new OllamaProvider();
+
+const validateSettings = (value: unknown): Partial<AssistantSettings> => {
+    const result: Partial<AssistantSettings> = {};
+    const input = (value ?? {}) as Record<string, unknown>;
+
+    if (typeof input.enabled === 'boolean') {
+        result.enabled = input.enabled;
+    }
+
+    if (typeof input.ollamaUrl === 'string' && input.ollamaUrl.trim() !== '') {
+        result.ollamaUrl = input.ollamaUrl.trim();
+    }
+
+    if (typeof input.model === 'string' && input.model.trim() !== '') {
+        result.model = input.model.trim();
+    }
+
+    if (typeof input.keepAlive === 'string' && input.keepAlive.trim() !== '') {
+        result.keepAlive = input.keepAlive.trim();
+    }
+
+    return result;
+};
+
+ipcMain.handle('assistant-status', async () => {
+    try {
+        return await provider.getStatus();
+    } catch (error) {
+        log.error('assistant-status handler failed', { error: String(error) });
+        return 'error' as const;
+    }
+});
+
+ipcMain.handle('assistant-chat', async (_event, data: AssistantChatOptions) => {
+    if (!Array.isArray(data?.messages) || data.messages.length === 0) {
+        throw new Error('assistant-chat requires at least one message');
+    }
+
+    try {
+        return await provider.chat(data);
+    } catch (error) {
+        log.error('assistant-chat failed', { error: String(error) });
+        throw new Error(
+            'The assistant could not reach Ollama. Check that it is running and the URL in settings is correct.',
+        );
+    }
+});
+
+ipcMain.handle('assistant-settings-get', () => {
+    return readAssistantSettings();
+});
+
+ipcMain.handle('assistant-settings-set', (_event, data: unknown): AssistantSettings => {
+    const updates = validateSettings(data);
+
+    if (Object.keys(updates).length === 0) {
+        return readAssistantSettings();
+    }
+
+    writeAssistantSettings(updates);
+    log.info('Assistant settings updated', { keys: Object.keys(updates) });
+    return readAssistantSettings();
+});

@@ -1,3 +1,4 @@
+import './assistant';
 import './autodiscover';
 import './dlna';
 import './custom-themes';

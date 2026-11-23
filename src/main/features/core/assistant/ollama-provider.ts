@@ -1,0 +1,145 @@
+import { randomUUID } from 'crypto';
+
+import log from '/@/main/logger';
+import {
+    type AssistantChatMessage,
+    type AssistantChatOptions,
+    type AssistantChatResult,
+    type AssistantSettings,
+    type AssistantStatus,
+    type AssistantToolCall,
+    type AssistantToolDefinition,
+    type AssistantProvider,
+} from '/@/shared/types/assistant';
+
+import { store } from '../settings';
+
+const STATUS_TIMEOUT_MS = 1500;
+const CHAT_TIMEOUT_MS = 120000;
+
+const SETTINGS_KEYS = {
+    enabled: 'assistant_enabled',
+    keepAlive: 'assistant_ollama_keep_alive',
+    model: 'assistant_ollama_model',
+    url: 'assistant_ollama_url',
+};
+
+export const readAssistantSettings = (): AssistantSettings => {
+    return {
+        enabled: store.get(SETTINGS_KEYS.enabled) === true,
+        keepAlive: String(store.get(SETTINGS_KEYS.keepAlive) ?? '5m'),
+        model: String(store.get(SETTINGS_KEYS.model) ?? 'qwen3:14b'),
+        ollamaUrl: String(store.get(SETTINGS_KEYS.url) ?? 'http://localhost:11434'),
+    };
+};
+
+export const writeAssistantSettings = (updates: Partial<AssistantSettings>) => {
+    if (updates.enabled !== undefined) {
+        store.set(SETTINGS_KEYS.enabled, updates.enabled);
+    }
+
+    if (updates.ollamaUrl !== undefined) {
+        store.set(SETTINGS_KEYS.url, updates.ollamaUrl);
+    }
+
+    if (updates.model !== undefined) {
+        store.set(SETTINGS_KEYS.model, updates.model);
+    }
+
+    if (updates.keepAlive !== undefined) {
+        store.set(SETTINGS_KEYS.keepAlive, updates.keepAlive);
+    }
+};
+
+const baseUrl = (url: string) => {
+    return url.replace(/\/+$/, '');
+};
+
+export class OllamaProvider implements AssistantProvider {
+    async getStatus(): Promise<AssistantStatus> {
+        const { ollamaUrl } = readAssistantSettings();
+
+        try {
+            const response = await fetch(`${baseUrl(ollamaUrl)}/api/version`, {
+                method: 'GET',
+                signal: AbortSignal.timeout(STATUS_TIMEOUT_MS),
+            });
+
+            if (!response.ok) {
+                return 'offline';
+            }
+
+            return 'online';
+        } catch (error) {
+            log.debug('Ollama status check failed', { error: String(error) });
+            return 'offline';
+        }
+    }
+
+    async chat(options: AssistantChatOptions): Promise<AssistantChatResult> {
+        const { model, keepAlive, ollamaUrl } = readAssistantSettings();
+        const timeoutMs = options.timeoutMs ?? CHAT_TIMEOUT_MS;
+
+        const body: Record<string, unknown> = {
+            keep_alive: keepAlive,
+            messages: options.messages,
+            model,
+            stream: false,
+        };
+
+        if (options.tools && options.tools.length > 0) {
+            body.tools = options.tools;
+        }
+
+        const response = await fetch(`${baseUrl(ollamaUrl)}/api/chat`, {
+            body: JSON.stringify(body),
+            headers: { 'Content-Type': 'application/json' },
+            method: 'POST',
+            signal: AbortSignal.timeout(timeoutMs),
+        });
+
+        if (!response.ok) {
+            throw new Error(`Ollama responded with HTTP ${response.status}`);
+        }
+
+        const data = (await response.json()) as {
+            message?: {
+                content?: string;
+                tool_calls?: { function: { arguments: unknown; name: string } }[];
+            };
+            model?: string;
+            prompt_eval_count?: number;
+            eval_count?: number;
+        };
+
+        const toolCalls: AssistantToolCall[] = (data.message?.tool_calls ?? []).map((call) => {
+            return {
+                function: {
+                    arguments:
+                        typeof call.function.arguments === 'object' &&
+                        call.function.arguments !== null
+                            ? (call.function.arguments as Record<string, unknown>)
+                            : {},
+                    name: call.function.name,
+                },
+                id: randomUUID(),
+            };
+        });
+
+        return {
+            message: {
+                content: data.message?.content ?? '',
+                role: 'assistant',
+                toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
+            },
+            model: data.model ?? model,
+            usage:
+                data.prompt_eval_count !== undefined && data.eval_count !== undefined
+                    ? {
+                          completionTokens: data.eval_count,
+                          promptTokens: data.prompt_eval_count,
+                      }
+                    : undefined,
+        };
+    }
+}

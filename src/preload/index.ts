@@ -1,5 +1,6 @@
 import { contextBridge, webUtils } from 'electron';
 
+import { assistant } from './assistant';
 import { autodiscover } from './autodiscover';
 import { browser } from './browser';
 import { customThemes } from './custom-themes';
@@ -16,6 +17,7 @@ import { visualizer } from './visualizer';
 
 // Custom APIs for renderer
 const api = {
+    assistant,
     autodiscover,
     browser,
     customThemes,
