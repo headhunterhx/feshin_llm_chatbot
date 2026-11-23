@@ -36,6 +36,12 @@ const InvalidRoute = lazy(
     () => import('/@/renderer/features/action-required/routes/invalid-route'),
 );
 
+const AssistantRoute = lazy(() =>
+    import('/@/renderer/features/assistant/routes/index').then((module) => ({
+        default: module.AssistantRoute,
+    })),
+);
+
 const LoginRoute = lazy(() => import('/@/renderer/features/login/routes/login-route'));
 
 const NoNetworkRoute = lazy(
@@ -354,6 +360,7 @@ export const AppRouter = () => {
                                 <Route element={<NoNetworkRoute />} path={AppRoute.NO_NETWORK} />
                             </Route>
                         </Route>
+                        <Route element={<AssistantRoute />} path={AppRoute.ASSISTANT} />
                     </Routes>
                 </RouterErrorBoundary>
             </ModalsProvider>

@@ -741,7 +741,8 @@
             "search": "Search",
             "settings": "Settings",
             "shared": "Shared Playlists",
-            "tracks": "Tracks"
+            "tracks": "Tracks",
+            "assistant": "Assistant"
         },
         "trackList": {
             "artistTracks": "Tracks by {{artist}}",

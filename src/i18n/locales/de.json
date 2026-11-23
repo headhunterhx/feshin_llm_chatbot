@@ -702,7 +702,8 @@
             "myLibrary": "Meine bibliothek",
             "favorites": "Favoriten",
             "radio": "Radiosender",
-            "collections": "Sammlungen"
+            "collections": "Sammlungen",
+            "assistant": "Assistent"
         },
         "setting": {
             "playbackTab": "Wiedergabe",

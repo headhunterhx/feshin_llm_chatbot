@@ -73,8 +73,13 @@ export const CollapsedSidebar = () => {
                     item.label,
             }));
 
-        return items;
-    }, [sidebarItems, translatedSidebarItemMap]);
+        // Add assistant route to sidebar
+        return [...items, {
+            id: 'Assistant',
+            label: t('page.sidebar.assistant'),
+            route: AppRoute.ASSISTANT,
+        }];
+    }, [sidebarItems, translatedSidebarItemMap, t]);
 
     return (
         <motion.div

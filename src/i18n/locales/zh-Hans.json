@@ -767,7 +767,8 @@
             "myLibrary": "我的媒体库",
             "favorites": "收藏",
             "radio": "广播电台",
-            "collections": "合集"
+            "collections": "合集",
+            "assistant": "助手"
         },
         "fullscreenPlayer": {
             "config": {

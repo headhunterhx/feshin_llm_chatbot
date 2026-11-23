@@ -343,7 +343,8 @@
             "myLibrary": "Bibliothèque",
             "favorites": "Favoris",
             "radio": "Stations radio",
-            "collections": "Collections"
+            "collections": "Collections",
+            "assistant": "Assistant"
         },
         "fullscreenPlayer": {
             "config": {
