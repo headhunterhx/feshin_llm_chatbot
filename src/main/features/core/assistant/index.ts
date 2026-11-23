@@ -12,6 +12,7 @@ import {
     readAssistantSettings,
     writeAssistantSettings,
 } from './ollama-provider';
+import './tools';
 
 const provider = new OllamaProvider();
 

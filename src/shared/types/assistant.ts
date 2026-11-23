@@ -35,6 +35,11 @@ export interface AssistantToolDefinition {
     parameters: Record<string, unknown>;
 }
 
+export interface ToolResult {
+    tool_call_id: string;
+    output: string;
+}
+
 export interface AssistantChatOptions {
     messages: AssistantChatMessage[];
     timeoutMs?: number;
