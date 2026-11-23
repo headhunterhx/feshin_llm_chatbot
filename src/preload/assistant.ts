@@ -5,6 +5,8 @@ import type {
     AssistantChatResult,
     AssistantSettings,
     AssistantStatus,
+    GetLibraryOverviewResult,
+    SearchTracksResult,
 } from '/@/shared/types/assistant';
 
 const getStatus = (): Promise<AssistantStatus> => {
@@ -25,10 +27,15 @@ const setSettings = (
     return ipcRenderer.invoke('assistant-settings-set', settings);
 };
 
+const getTools = (): Promise<Record<string, unknown>[]> => {
+    return ipcRenderer.invoke('assistant-tools-get');
+};
+
 export const assistant = {
     chat,
     getSettings,
     getStatus,
+    getTools,
     setSettings,
 };
 

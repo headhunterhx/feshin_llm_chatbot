@@ -12,6 +12,8 @@ import {
     readAssistantSettings,
     writeAssistantSettings,
 } from './ollama-provider';
+
+import { ALL_TOOLS } from './tools';
 import './tools';
 
 const provider = new OllamaProvider();
@@ -77,4 +79,8 @@ ipcMain.handle('assistant-settings-set', (_event, data: unknown): AssistantSetti
     writeAssistantSettings(updates);
     log.info('Assistant settings updated', { keys: Object.keys(updates) });
     return readAssistantSettings();
+});
+
+ipcMain.handle('assistant-tools-get', () => {
+    return ALL_TOOLS;
 });
