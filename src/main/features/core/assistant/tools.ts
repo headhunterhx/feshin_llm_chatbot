@@ -1,9 +1,4 @@
-import type {
-    AssistantToolDefinition,
-    LibraryOverview,
-    SearchTracksParams,
-    Track,
-} from '/@/shared/types/domain-types';
+import type { AssistantToolDefinition } from '/@/shared/types/assistant';
 
 // Tool definitions for the local music assistant.
 // These are JSON schemas that Ollama will use to call into the application.
@@ -74,6 +69,3 @@ export const ALL_TOOLS = [
     GET_LIBRARY_OVERVIEW_TOOL,
     SEARCH_TRACKS_TOOL,
 ] as const;
-
-export type GetLibraryOverviewResult = LibraryOverview;
-export type SearchTracksResult = Track[];

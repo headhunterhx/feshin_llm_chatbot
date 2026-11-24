@@ -113,13 +113,25 @@ export class OllamaProvider implements AssistantProvider {
         };
 
         const toolCalls: AssistantToolCall[] = (data.message?.tool_calls ?? []).map((call) => {
+            let argumentsValue: Record<string, unknown> = {};
+            if (typeof call.function.arguments === 'string') {
+                try {
+                    const parsed = JSON.parse(call.function.arguments);
+                    if (typeof parsed === 'object' && parsed !== null) {
+                        argumentsValue = parsed as Record<string, unknown>;
+                    }
+                } catch {
+                    argumentsValue = {};
+                }
+            } else if (
+                typeof call.function.arguments === 'object' &&
+                call.function.arguments !== null
+            ) {
+                argumentsValue = call.function.arguments as Record<string, unknown>;
+            }
             return {
                 function: {
-                    arguments:
-                        typeof call.function.arguments === 'object' &&
-                        call.function.arguments !== null
-                            ? (call.function.arguments as Record<string, unknown>)
-                            : {},
+                    arguments: argumentsValue,
                     name: call.function.name,
                 },
                 id: randomUUID(),

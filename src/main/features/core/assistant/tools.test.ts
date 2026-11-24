@@ -1,28 +1,17 @@
-import { describe, it, expect, vi } from 'vitest';
-import { tools } from './tools';
+import { describe, expect, it } from 'vitest';
 
-describe('Assistant Tools', () => {
-    it('should have get_library_overview function', () => {
-        expect(tools).toHaveProperty('get_library_overview');
-        expect(typeof tools.get_library_overview).toBe('function');
+import { ALL_TOOLS } from './tools';
+
+describe('Assistant tool definitions', () => {
+    it('defines the phase 1 library tools', () => {
+        expect(ALL_TOOLS.map((tool) => tool.name)).toEqual([
+            'get_library_overview',
+            'search_tracks',
+        ]);
     });
 
-    it('should have search_tracks function', () => {
-        expect(tools).toHaveProperty('search_tracks');
-        expect(typeof tools.search_tracks).toBe('function');
-    });
-
-    // These are just smoke tests - actual implementation would be more complex
-    it('should execute get_library_overview without error', async () => {
-        const result = await tools.get_library_overview();
-        expect(result).toHaveProperty('genres');
-        expect(result).toHaveProperty('decades');
-        expect(result).toHaveProperty('artistCount');
-        expect(result).toHaveProperty('trackCount');
-    });
-
-    it('should execute search_tracks without error', async () => {
-        const result = await tools.search_tracks({});
-        expect(result).toHaveProperty('tracks');
+    it('defines bounded search parameters', () => {
+        const search = ALL_TOOLS.find((tool) => tool.name === 'search_tracks');
+        expect(search?.parameters).toHaveProperty('properties.limit');
     });
 });

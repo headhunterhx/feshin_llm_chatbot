@@ -1,9 +1,13 @@
 import React from 'react';
 
-import { Box, Paper, Text, Button, Flex, ActionIcon, Group } from '@mantine/core';
-import { IconUser, IconRobot, IconPlayerPlay, IconPlaylistAdd, IconX } from '@tabler/icons-react';
+import { ActionIcon, Box, Flex, Group, Paper, Text } from '@mantine/core';
+import { IconPlayerPlay, IconPlaylistAdd, IconRobot, IconUser } from '@tabler/icons-react';
 
 import type { AssistantChatMessage } from '/@/shared/types/assistant';
+import { openCreatePrefilledPlaylistModal } from '/@/renderer/features/playlists/components/create-playlist-form';
+import { useCurrentServer, usePlayerActions } from '/@/renderer/store';
+import { ConfirmModal, closeAllModals, openModal } from '/@/shared/components/modal/modal';
+import type { Song } from '/@/shared/types/domain-types';
 import { useAssistantStore } from '../store';
 
 interface MessageListProps {
@@ -11,18 +15,30 @@ interface MessageListProps {
 }
 
 export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
-  const { setSearchResults, setLibraryOverview } = useAssistantStore();
+  const { searchResults } = useAssistantStore();
+  const server = useCurrentServer();
+  const { setQueue } = usePlayerActions();
 
-  // Handle play action
-  const handlePlay = (trackIds: string[]) => {
-    console.log('Play tracks:', trackIds);
-    // In a real implementation, this would call the player/queue store to play tracks
+  const handlePlay = (tracks: Song[]) => {
+    openModal({
+      title: 'Play assistant results?',
+      children: (
+        <ConfirmModal
+          labels={{ cancel: 'Cancel', confirm: 'Play now' }}
+          onConfirm={() => {
+            closeAllModals();
+            setQueue(tracks, 0, 0);
+          }}
+        >
+          <Text>{`Replace the queue and play ${tracks.length} track${tracks.length === 1 ? '' : 's'}?`}</Text>
+        </ConfirmModal>
+      ),
+    });
   };
 
-  // Handle save as playlist action
-  const handleSavePlaylist = (tracks: any[], name: string) => {
-    console.log('Save playlist:', { tracks, name });
-    // In a real implementation, this would create a playlist in the library
+  const handleSavePlaylist = (tracks: Song[]) => {
+    if (!server) return;
+    openCreatePrefilledPlaylistModal(server, tracks);
   };
 
   return (
@@ -67,31 +83,50 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
               </Box>
             )}
 
-            {/* Show result cards for search results */}
-            {message.searchResults && (
+            {!isUser && searchResults && searchResults.length > 0 && index === messages.length - 1 && (
               <Box style={{ marginTop: '1rem' }}>
                 <Text size="sm" weight={500}>Search Results:</Text>
+                <Group spacing="xs" mb="sm">
+                  <ActionIcon
+                    variant="filled"
+                    size="lg"
+                    aria-label="Play all search results"
+                    onClick={() => handlePlay(searchResults)}
+                  >
+                    <IconPlayerPlay size={18} />
+                  </ActionIcon>
+                  <ActionIcon
+                    variant="light"
+                    size="lg"
+                    aria-label="Save all search results as playlist"
+                    onClick={() => handleSavePlaylist(searchResults)}
+                  >
+                    <IconPlaylistAdd size={18} />
+                  </ActionIcon>
+                </Group>
                 <Group spacing="xs" style={{ flexWrap: 'wrap', marginTop: '0.5rem' }}>
-                  {(message.searchResults as any).tracks?.map((track: any, idx: number) => (
+                  {searchResults.map((track: Song, idx: number) => (
                     <Paper key={idx} p="sm" radius="md" style={{ width: '100%', maxWidth: 300 }}>
                       <Flex justify="space-between" align="center">
                         <Box>
-                          <Text size="sm" weight={600}>{track.title}</Text>
-                          <Text size="xs" color="dimmed">{track.artist}</Text>
+                          <Text size="sm" weight={600}>{track.name}</Text>
+                          <Text size="xs" color="dimmed">{track.artistName}</Text>
                           <Text size="xs" color="dimmed">{track.album}</Text>
                         </Box>
                         <Group spacing="xs">
                           <ActionIcon
                             variant="light"
                             size="sm"
-                            onClick={() => handlePlay([track.id])}
+                            aria-label="Play track"
+                            onClick={() => handlePlay([track])}
                           >
                             <IconPlayerPlay size={16} />
                           </ActionIcon>
                           <ActionIcon
                             variant="light"
                             size="sm"
-                            onClick={() => handleSavePlaylist([track], `Assistant Playlist ${idx + 1}`)}
+                            aria-label="Save track as playlist"
+                            onClick={() => handleSavePlaylist([track])}
                           >
                             <IconPlaylistAdd size={16} />
                           </ActionIcon>

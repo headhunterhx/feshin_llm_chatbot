@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
-import type { AssistantChatMessage, GetLibraryOverviewResult, SearchTracksResult } from '/@/shared/types/assistant';
+import type { AssistantChatMessage } from '/@/shared/types/assistant';
+import type { LibraryOverview, Song } from '/@/shared/types/domain-types';
 
 interface AssistantState {
   // Chat state
@@ -9,8 +10,8 @@ interface AssistantState {
   input: string;
 
   // Tools results
-  libraryOverview: GetLibraryOverviewResult | null;
-  searchResults: SearchTracksResult | null;
+  libraryOverview: LibraryOverview | null;
+  searchResults: Song[] | null;
 
   // Connection status
   isConnected: boolean;
@@ -21,8 +22,8 @@ interface AssistantState {
   addMessage: (message: AssistantChatMessage) => void;
   setInput: (input: string) => void;
   setIsLoading: (loading: boolean) => void;
-  setLibraryOverview: (overview: GetLibraryOverviewResult) => void;
-  setSearchResults: (results: SearchTracksResult) => void;
+  setLibraryOverview: (overview: LibraryOverview) => void;
+  setSearchResults: (results: Song[] | null) => void;
   clearChat: () => void;
   setConnected: (connected: boolean) => void;
   setInitializing: (initializing: boolean) => void;

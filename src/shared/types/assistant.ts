@@ -55,6 +55,7 @@ export interface AssistantChatResult {
     };
 }
 
+
 // Provider boundary: main process implements, renderer consumes via IPC.
 export interface AssistantProvider {
     getStatus(): Promise<AssistantStatus>;
