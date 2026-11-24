@@ -7,6 +7,8 @@ describe('Assistant tool definitions', () => {
         expect(ALL_TOOLS.map((tool) => tool.name)).toEqual([
             'get_library_overview',
             'search_tracks',
+            'get_track_features',
+            'play_tracks',
         ]);
     });
 

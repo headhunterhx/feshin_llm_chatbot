@@ -39,6 +39,11 @@ export const SEARCH_TRACKS_TOOL: AssistantToolDefinition = {
                 maxItems: 2,
                 description: 'Filter tracks by BPM range [min, max]',
             },
+            tags: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'Filter tracks by server or Last.fm tag names',
+            },
             artists: {
                 type: 'array',
                 items: { type: 'string' },
@@ -65,7 +70,46 @@ export const SEARCH_TRACKS_TOOL: AssistantToolDefinition = {
     },
 };
 
+export const GET_TRACK_FEATURES_TOOL: AssistantToolDefinition = {
+    description: 'Get server metadata and cached Last.fm tags for track IDs from the library.',
+    name: 'get_track_features',
+    parameters: {
+        type: 'object',
+        properties: {
+            trackIds: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'Track IDs returned by search_tracks',
+            },
+        },
+        required: ['trackIds'],
+    },
+};
+
+export const PLAY_TRACKS_TOOL: AssistantToolDefinition = {
+    description: 'Propose adding validated library track IDs to the queue. The user must confirm the action.',
+    name: 'play_tracks',
+    parameters: {
+        type: 'object',
+        properties: {
+            trackIds: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'Track IDs returned by search_tracks',
+            },
+            mode: {
+                enum: ['now', 'next', 'last'],
+                type: 'string',
+                description: 'Where to place the tracks',
+            },
+        },
+        required: ['trackIds', 'mode'],
+    },
+};
+
 export const ALL_TOOLS = [
     GET_LIBRARY_OVERVIEW_TOOL,
     SEARCH_TRACKS_TOOL,
+    GET_TRACK_FEATURES_TOOL,
+    PLAY_TRACKS_TOOL,
 ] as const;

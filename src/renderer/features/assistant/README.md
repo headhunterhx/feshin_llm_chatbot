@@ -41,13 +41,12 @@ The assistant can be accessed through the `/assistant` route. Users can:
 4. Play tracks directly from results
 5. Save playlists from search results
 
-## Development Mode
+## Ollama Mode
 
-During development, the assistant runs in mock mode to provide immediate feedback without requiring Ollama setup. In production, it connects to Ollama for real LLM processing.
+The assistant connects to Ollama through Electron IPC. If Ollama is offline or unreachable, the assistant reports that status without hanging.
 
 ## Future Enhancements
 
-- Integration with actual Ollama LLM
 - More sophisticated natural language processing
 - Advanced playlist creation features
 - Voice input support

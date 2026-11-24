@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 
-import { Alert, Box, Container, LoadingOverlay } from '@mantine/core';
+import { Alert, Box, Container, LoadingOverlay, Text } from '@mantine/core';
 
 import { ChatWindow } from '../components/ChatWindow';
 import { useAssistantStore } from '../store';
 import { AssistantAPI } from '../api/assistant-api';
 import { api } from '/@/renderer/api';
-import { useCurrentServer } from '/@/renderer/store';
+import { useCurrentServer, usePlayerActions } from '/@/renderer/store';
 import { logger } from '/@/renderer/utils/logger';
+import { ConfirmModal, closeAllModals, openModal } from '/@/shared/components/modal/modal';
 import type { AssistantChatMessage } from '/@/shared/types/assistant';
 import type {
   AlbumArtist,
@@ -15,15 +16,26 @@ import type {
   Song,
   SongListQuery,
 } from '/@/shared/types/domain-types';
+import { Play } from '/@/shared/types/types';
 import {
   AlbumArtistListSort,
   GenreListSort,
   SongListSort,
   SortOrder,
 } from '/@/shared/types/domain-types';
+import { filterTracksByBpm, type BpmRange } from '../api/bpm-filter';
+import {
+  readTrackTagsCache,
+  writeTrackTagsCache,
+  type TrackTags,
+  filterTracksByTags,
+} from '../api/track-tags';
+import { useLastfmApiKey } from '/@/renderer/store/settings.store';
 
 export const AssistantRoute: React.FC = () => {
   const server = useCurrentServer();
+  const lastfmApiKey = useLastfmApiKey();
+  const { addToQueueByType, setQueue } = usePlayerActions();
   const [isLoading, setIsLoading] = useState(true);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const {
@@ -88,6 +100,8 @@ export const AssistantRoute: React.FC = () => {
           content:
             'You are a music assistant for the user local library only. Never invent songs or IDs. ' +
             'Call tools to find tracks, then answer with track IDs only from tool results. ' +
+            'Use get_track_features for BPM or server/Last.fm tags when search results need refinement. ' +
+            'Use fewer vocal tracks, faster or slower ranges, and play_tracks next/last for refinement requests. ' +
             'Use gentle rising 90-115 BPM for morning, 100-125 for focus, 70-100 for evening, ' +
             'and slow ambient for late night. Maximum 2 tracks per artist when mixing.',
         },
@@ -187,10 +201,11 @@ export const AssistantRoute: React.FC = () => {
               ? Math.max(1, Math.min(50, Math.floor(args.limit)))
               : 50;
             const yearRange = Array.isArray(args.yearRange) ? args.yearRange : undefined;
+            const bpmRange = Array.isArray(args.bpmRange) ? args.bpmRange : undefined;
             const query: SongListQuery = {
               favorite: args.starredOnly === true ? true : undefined,
               genreIds: genreIds.length > 0 ? genreIds : undefined,
-              limit,
+              limit: bpmRange ? 500 : limit,
               maxYear:
                 Array.isArray(yearRange) && typeof yearRange[1] === 'number'
                   ? yearRange[1]
@@ -209,6 +224,8 @@ export const AssistantRoute: React.FC = () => {
               query,
             });
             let tracks = result.items as Song[];
+            const libraryTrackIds = new Set(tracks.map((track) => track.id));
+            tracks = tracks.filter((track) => libraryTrackIds.has(track.id));
             if (requestedArtists.length > 0) {
               tracks = tracks.filter((track) =>
                 requestedArtists.some((artist) =>
@@ -216,22 +233,24 @@ export const AssistantRoute: React.FC = () => {
                 ),
               );
             }
-            const bpmRange = Array.isArray(args.bpmRange) ? args.bpmRange : undefined;
             if (bpmRange && typeof bpmRange[0] === 'number') {
-              tracks = tracks.filter((track) =>
-                track.bpm !== null && track.bpm >= bpmRange[0],
-              );
-            }
-            if (bpmRange && typeof bpmRange[1] === 'number') {
-              tracks = tracks.filter((track) =>
-                track.bpm !== null && track.bpm <= bpmRange[1],
-              );
+              if (typeof bpmRange[1] === 'number') {
+                tracks = filterTracksByBpm(tracks, bpmRange as BpmRange);
+              }
             }
             if (typeof args.minPlays === 'number') {
-              tracks = tracks.filter((track) => track.playCount >= args.minPlays!);
+              const minPlays = args.minPlays;
+              tracks = tracks.filter((track) => track.playCount >= minPlays);
             }
             if (typeof args.maxPlays === 'number') {
-              tracks = tracks.filter((track) => track.playCount <= args.maxPlays!);
+              const maxPlays = args.maxPlays;
+              tracks = tracks.filter((track) => track.playCount <= maxPlays);
+            }
+            const requestedTags = Array.isArray(args.tags)
+              ? args.tags.filter((tag): tag is string => typeof tag === 'string')
+              : [];
+            if (requestedTags.length > 0) {
+              tracks = await filterTracksByTags(server.id, tracks, requestedTags);
             }
             tracks = tracks.slice(0, limit);
             lastTracks = tracks;
@@ -243,7 +262,117 @@ export const AssistantRoute: React.FC = () => {
               id: track.id,
               title: track.name,
               year: track.year,
+              bpm: track.bpm,
             })));
+          }
+
+          if (call.function.name === 'get_track_features') {
+            const trackIds = Array.isArray(args.trackIds)
+              ? args.trackIds.filter((value): value is string => typeof value === 'string').slice(0, 50)
+              : [];
+            const features = await Promise.all(trackIds.map(async (trackId) => {
+              const song = await api.controller.getSongDetail({
+                apiClientProps: { serverId: server.id },
+                query: { id: trackId },
+              });
+              if (!song) return null;
+
+              let tags = await readTrackTagsCache(server.id, trackId);
+              if (!tags) {
+                const serverTags = Object.values(song.tags ?? {})
+                  .flat()
+                  .filter((tag, index, values) => values.indexOf(tag) === index);
+                let lastfmTags: string[] = [];
+
+                if (lastfmApiKey) {
+                  try {
+                    const artist = encodeURIComponent(song.artistName);
+                    const title = encodeURIComponent(song.name);
+                    const response = await fetch(
+                      `https://ws.audioscrobbler.com/2.0/?method=track.gettoptags&api_key=${encodeURIComponent(lastfmApiKey)}&artist=${artist}&track=${title}&format=json&limit=20`,
+                      { signal: AbortSignal.timeout(5000) },
+                    );
+                    if (response.ok) {
+                      const data = await response.json() as {
+                        toptags?: { tag?: { name?: string }[] };
+                      };
+                      lastfmTags = (data.toptags?.tag ?? [])
+                        .map((tag) => tag.name?.trim())
+                        .filter((tag): tag is string => Boolean(tag))
+                        .slice(0, 20);
+                    }
+                  } catch (error) {
+                    logger.debug('Last.fm track tag lookup failed', { error, trackId });
+                  }
+                }
+
+                tags = {
+                  lastfm: lastfmTags,
+                  server: serverTags,
+                } as TrackTags;
+                await writeTrackTagsCache(server.id, trackId, tags);
+              }
+
+              return {
+                artist: song.artistName,
+                bpm: song.bpm,
+                id: song.id,
+                key: song.comment ?? null,
+                tags,
+                title: song.name,
+              };
+            }));
+            output = JSON.stringify(features.filter((feature) => feature !== null));
+          }
+
+          if (call.function.name === 'play_tracks') {
+            const trackIds = Array.isArray(args.trackIds)
+              ? args.trackIds.filter((value): value is string => typeof value === 'string')
+              : [];
+            const knownIds = new Set(lastTracks?.map((track) => track.id) ?? []);
+            const validIds = trackIds.filter((trackId) => knownIds.has(trackId));
+            const validTracks = lastTracks?.filter((track) => validIds.includes(track.id)) ?? [];
+            const mode =
+              args.mode === 'next' ? Play.NEXT :
+              args.mode === 'last' ? Play.LAST :
+              args.mode === 'now' ? Play.NOW :
+              undefined;
+            if (validTracks.length > 0 && mode) {
+              openModal({
+                title: mode === Play.NOW
+                  ? 'Play assistant results?'
+                  : mode === Play.NEXT
+                    ? 'Play these tracks next?'
+                    : 'Add these tracks last?',
+                children: (
+                  <ConfirmModal
+                    labels={{
+                      cancel: 'Cancel',
+                      confirm: mode === Play.NOW
+                        ? 'Play now'
+                        : mode === Play.NEXT
+                          ? 'Play next'
+                          : 'Play last',
+                    }}
+                    onConfirm={() => {
+                      closeAllModals();
+                      if (mode === Play.NOW) {
+                        setQueue(validTracks, 0, 0);
+                      } else {
+                        addToQueueByType(validTracks, mode);
+                      }
+                    }}
+                  >
+                    <Text>
+                      {mode === Play.NOW
+                        ? `Replace the queue and play ${validTracks.length} track${validTracks.length === 1 ? '' : 's'}?`
+                        : `${validTracks.length} track${validTracks.length === 1 ? '' : 's'} will be added ${mode === Play.NEXT ? 'after the current track' : 'at the end of the queue'}.`}
+                    </Text>
+                  </ConfirmModal>
+                ),
+              });
+            }
+            output = JSON.stringify(validIds);
           }
 
           chatMessages.push({

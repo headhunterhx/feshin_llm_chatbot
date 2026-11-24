@@ -1,13 +1,14 @@
 import React from 'react';
 
 import { ActionIcon, Box, Flex, Group, Paper, Text } from '@mantine/core';
-import { IconPlayerPlay, IconPlaylistAdd, IconRobot, IconUser } from '@tabler/icons-react';
+import { IconPlayerPlay, IconPlayerTrackNext, IconPlaylistAdd, IconRobot, IconUser } from '@tabler/icons-react';
 
 import type { AssistantChatMessage } from '/@/shared/types/assistant';
 import { openCreatePrefilledPlaylistModal } from '/@/renderer/features/playlists/components/create-playlist-form';
 import { useCurrentServer, usePlayerActions } from '/@/renderer/store';
 import { ConfirmModal, closeAllModals, openModal } from '/@/shared/components/modal/modal';
 import type { Song } from '/@/shared/types/domain-types';
+import { Play } from '/@/shared/types/types';
 import { useAssistantStore } from '../store';
 
 interface MessageListProps {
@@ -17,7 +18,7 @@ interface MessageListProps {
 export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
   const { searchResults } = useAssistantStore();
   const server = useCurrentServer();
-  const { setQueue } = usePlayerActions();
+  const { addToQueueByType, setQueue } = usePlayerActions();
 
   const handlePlay = (tracks: Song[]) => {
     openModal({
@@ -39,6 +40,24 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
   const handleSavePlaylist = (tracks: Song[]) => {
     if (!server) return;
     openCreatePrefilledPlaylistModal(server, tracks);
+  };
+
+  const handleQueueAction = (tracks: Song[], mode: Play) => {
+    const isNext = mode === Play.NEXT;
+    openModal({
+      title: isNext ? 'Play these tracks next?' : 'Add these tracks last?',
+      children: (
+        <ConfirmModal
+          labels={{ cancel: 'Cancel', confirm: isNext ? 'Play next' : 'Play last' }}
+          onConfirm={() => {
+            closeAllModals();
+            addToQueueByType(tracks, mode);
+          }}
+        >
+          <Text>{`${tracks.length} track${tracks.length === 1 ? '' : 's'} will be added ${isNext ? 'after the current track' : 'at the end of the queue'}.`}</Text>
+        </ConfirmModal>
+      ),
+    });
   };
 
   return (
@@ -103,6 +122,22 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
                   >
                     <IconPlaylistAdd size={18} />
                   </ActionIcon>
+                  <ActionIcon
+                    variant="light"
+                    size="lg"
+                    aria-label="Play all search results next"
+                    onClick={() => handleQueueAction(searchResults, Play.NEXT)}
+                  >
+                    <IconPlayerTrackNext size={18} />
+                  </ActionIcon>
+                  <ActionIcon
+                    variant="light"
+                    size="lg"
+                    aria-label="Add all search results last"
+                    onClick={() => handleQueueAction(searchResults, Play.LAST)}
+                  >
+                    <IconPlayerTrackNext size={18} />
+                  </ActionIcon>
                 </Group>
                 <Group spacing="xs" style={{ flexWrap: 'wrap', marginTop: '0.5rem' }}>
                   {searchResults.map((track: Song, idx: number) => (
@@ -112,6 +147,9 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
                           <Text size="sm" weight={600}>{track.name}</Text>
                           <Text size="xs" color="dimmed">{track.artistName}</Text>
                           <Text size="xs" color="dimmed">{track.album}</Text>
+                          {track.bpm !== null && (
+                            <Text size="xs" color="dimmed">{`${track.bpm} BPM`}</Text>
+                          )}
                         </Box>
                         <Group spacing="xs">
                           <ActionIcon
