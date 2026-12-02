@@ -74,7 +74,19 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
   };
 
   return (
-    <Box ref={messageListRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '1rem' }}>
+    <Box
+      ref={messageListRef}
+      tabIndex={0}
+      aria-label="Conversation messages"
+      style={{
+        flex: 1,
+        minHeight: 0,
+        overflowY: 'scroll',
+        overscrollBehaviorY: 'contain',
+        padding: '1rem',
+        scrollbarGutter: 'stable',
+      }}
+    >
       {messages.map((message, index) => {
         const isUser = message.role === 'user';
 

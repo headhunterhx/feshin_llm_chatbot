@@ -88,6 +88,7 @@ export const AssistantRoute: React.FC = () => {
       content: message,
     };
     const previousMessage = messages[messages.length - 1];
+    const previousUserMessage = [...messages].reverse().find((item) => item.role === 'user');
     const acceptsSearchSuggestion = /^(?:yes|yeah|sure|ok(?:ay)?|please|[1-9]\d*)\b/i.test(
       message.trim(),
     );
@@ -96,6 +97,20 @@ export const AssistantRoute: React.FC = () => {
       previousMessage?.role === 'assistant' &&
       /\b(?:search|track|playlist|mix)\b/i.test(previousMessage.content) &&
       /\b(?:would you like|try|option|different approach)\b/i.test(previousMessage.content);
+    const playlistRequestText =
+      /\b(?:playlist|mix)\b/i.test(message)
+        ? message
+        : isMusicSearchFollowUp
+          ? previousUserMessage?.content ?? ''
+          : '';
+    const explicitPlaylistSize = playlistRequestText.match(
+      /\b(\d{1,3})\s*[- ]?\s*(?:songs?|tracks?)\b/i,
+    );
+    const desiredPlaylistSize = playlistRequestText
+      ? explicitPlaylistSize
+        ? Math.max(1, Math.min(50, Number(explicitPlaylistSize[1])))
+        : 50
+      : undefined;
     const shouldSearchTracks =
       /\b(?:playlist|mix|songs?|tracks?|music|recommend)\b/i.test(message) ||
       isMusicSearchFollowUp;
@@ -112,6 +127,7 @@ export const AssistantRoute: React.FC = () => {
           content:
             'You can access the user\'s connected music library with the provided tools. ' +
             'For track recommendations, playlist requests, or requests to find songs, you must call search_tracks. ' +
+            'For playlist or mix requests, return 50 tracks unless the user requests a different count. ' +
             'Never claim you cannot access the library or offer an external catalog. ' +
             'If a tool returns no matching tracks, say so plainly. Never invent songs or IDs. ' +
             'Use tools to find tracks, and only mention tracks returned by the tools. ' +
@@ -168,8 +184,8 @@ export const AssistantRoute: React.FC = () => {
           toolCalls.push({
             function: {
               arguments: /\b(?:late[ -]?night|night)\b/i.test(message)
-                ? { bpmRange: [70, 100], limit: 20 }
-                : { limit: 20 },
+                ? { bpmRange: [70, 100], limit: desiredPlaylistSize ?? 50 }
+                : { limit: desiredPlaylistSize ?? 50 },
               name: 'search_tracks',
             },
             id: `fallback-search-${step}`,
@@ -274,9 +290,11 @@ export const AssistantRoute: React.FC = () => {
                 name.toLowerCase() === genre.name.toLowerCase()))
               .map((genre) => genre.id);
             genreFilterUnavailable = requestedGenres.length > 0 && genreIds.length === 0;
-            const limit = typeof args.limit === 'number'
-              ? Math.max(1, Math.min(50, Math.floor(args.limit)))
-              : 50;
+            const limit = desiredPlaylistSize ?? (
+              typeof args.limit === 'number'
+                ? Math.max(1, Math.min(50, Math.floor(args.limit)))
+                : 50
+            );
             const yearRange = Array.isArray(args.yearRange) ? args.yearRange : undefined;
             const bpmRange = Array.isArray(args.bpmRange) ? args.bpmRange : undefined;
             const query: SongListQuery = {

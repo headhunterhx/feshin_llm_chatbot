@@ -64,7 +64,7 @@ export const SEARCH_TRACKS_TOOL: AssistantToolDefinition = {
             },
             limit: {
                 type: 'number',
-                description: 'Maximum number of tracks to return (default 50)',
+                description: 'Maximum number of tracks to return. Use 50 for playlists unless the user asks for fewer (default 50).',
             },
         },
         required: [],

@@ -17,7 +17,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ onSubmit }) => {
   const navigate = useNavigate();
 
   return (
-    <Container size="md" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <Container
+      size="md"
+      style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}
+    >
       <Flex direction="column" style={{ flex: 1, height: '100%', minHeight: 0 }}>
         <Box style={{ textAlign: 'center', padding: '1rem' }}>
           <Flex align="center" justify="space-between">
