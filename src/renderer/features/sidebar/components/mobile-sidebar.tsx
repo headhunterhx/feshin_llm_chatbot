@@ -21,6 +21,7 @@ import { Accordion } from '/@/shared/components/accordion/accordion';
 import { Group } from '/@/shared/components/group/group';
 import { ScrollArea } from '/@/shared/components/scroll-area/scroll-area';
 import { Text } from '/@/shared/components/text/text';
+import { AppRoute } from '/@/renderer/router/routes';
 
 const MobileSidebarPlaylistSection = () => {
     const isAddDragActive = useSidebarPlaylistAddDragMonitor();
@@ -68,8 +69,16 @@ export const MobileSidebar = () => {
                     item.label,
             }));
 
-        return items;
-    }, [sidebarItems, translatedSidebarItemMap]);
+        return [
+            ...items,
+            {
+                disabled: false,
+                id: 'Assistant',
+                label: t('page.sidebar.assistant'),
+                route: AppRoute.ASSISTANT,
+            },
+        ];
+    }, [sidebarItems, translatedSidebarItemMap, t]);
 
     return (
         <div className={styles.container} id="mobile-sidebar">

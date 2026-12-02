@@ -75,6 +75,7 @@ export const CollapsedSidebar = () => {
 
         // Add assistant route to sidebar
         return [...items, {
+            disabled: false,
             id: 'Assistant',
             label: t('page.sidebar.assistant'),
             route: AppRoute.ASSISTANT,

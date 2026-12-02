@@ -43,7 +43,7 @@ export const AssistantRoute: React.FC = () => {
     isLoading: storeIsLoading,
     addMessage,
     setInput,
-    setIsLoading,
+    setIsLoading: setAssistantLoading,
     setConnected,
     setInitializing,
     setConnectionError: setStoreConnectionError,
@@ -91,7 +91,7 @@ export const AssistantRoute: React.FC = () => {
     setInput('');
 
     try {
-      setIsLoading(true);
+      setAssistantLoading(true);
       const assistantAPI = AssistantAPI.getInstance();
       const tools = await assistantAPI.getTools();
       const chatMessages: AssistantChatMessage[] = [
@@ -121,7 +121,7 @@ export const AssistantRoute: React.FC = () => {
             content: result.message.content,
             toolCalls: result.message.toolCalls,
           });
-          setIsLoading(false);
+          setAssistantLoading(false);
           break;
         }
 
@@ -383,14 +383,14 @@ export const AssistantRoute: React.FC = () => {
           });
         }
       }
-      setIsLoading(false);
+      setAssistantLoading(false);
     } catch (error) {
       logger.error('Assistant chat failed', { error });
       addMessage({
         role: 'assistant',
         content: 'Sorry, I encountered an error while processing your request.',
       });
-      setIsLoading(false);
+      setAssistantLoading(false);
     }
   };
 

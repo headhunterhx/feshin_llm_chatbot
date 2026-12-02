@@ -1,8 +1,8 @@
 import React from 'react';
 
 import { ActionIcon, Box, Flex, Group, Paper, Text } from '@mantine/core';
-import { IconPlayerPlay, IconPlayerTrackNext, IconPlaylistAdd, IconRobot, IconUser } from '@tabler/icons-react';
 
+import { Icon } from '/@/shared/components/icon/icon';
 import type { AssistantChatMessage } from '/@/shared/types/assistant';
 import { openCreatePrefilledPlaylistModal } from '/@/renderer/features/playlists/components/create-playlist-form';
 import { useCurrentServer, usePlayerActions } from '/@/renderer/store';
@@ -80,9 +80,9 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
           >
             <Box style={{ display: 'flex', alignItems: 'center', marginBottom: '0.5rem' }}>
               {isUser ? (
-                <IconUser size={20} style={{ marginRight: '0.5rem' }} />
+                <Icon icon="user" size={20} style={{ marginRight: '0.5rem' }} />
               ) : (
-                <IconRobot size={20} style={{ marginRight: '0.5rem' }} />
+                <Icon icon="related" size={20} style={{ marginRight: '0.5rem' }} />
               )}
               <Text weight={600}>
                 {isUser ? 'You' : 'Assistant'}
@@ -112,7 +112,7 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
                     aria-label="Play all search results"
                     onClick={() => handlePlay(searchResults)}
                   >
-                    <IconPlayerPlay size={18} />
+                    <Icon icon="mediaPlay" size={18} />
                   </ActionIcon>
                   <ActionIcon
                     variant="light"
@@ -120,7 +120,7 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
                     aria-label="Save all search results as playlist"
                     onClick={() => handleSavePlaylist(searchResults)}
                   >
-                    <IconPlaylistAdd size={18} />
+                    <Icon icon="playlistAdd" size={18} />
                   </ActionIcon>
                   <ActionIcon
                     variant="light"
@@ -128,7 +128,7 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
                     aria-label="Play all search results next"
                     onClick={() => handleQueueAction(searchResults, Play.NEXT)}
                   >
-                    <IconPlayerTrackNext size={18} />
+                    <Icon icon="mediaNext" size={18} />
                   </ActionIcon>
                   <ActionIcon
                     variant="light"
@@ -136,7 +136,7 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
                     aria-label="Add all search results last"
                     onClick={() => handleQueueAction(searchResults, Play.LAST)}
                   >
-                    <IconPlayerTrackNext size={18} />
+                    <Icon icon="mediaNext" size={18} />
                   </ActionIcon>
                 </Group>
                 <Group spacing="xs" style={{ flexWrap: 'wrap', marginTop: '0.5rem' }}>
@@ -158,7 +158,7 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
                             aria-label="Play track"
                             onClick={() => handlePlay([track])}
                           >
-                            <IconPlayerPlay size={16} />
+                            <Icon icon="mediaPlay" size={16} />
                           </ActionIcon>
                           <ActionIcon
                             variant="light"
@@ -166,7 +166,7 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
                             aria-label="Save track as playlist"
                             onClick={() => handleSavePlaylist([track])}
                           >
-                            <IconPlaylistAdd size={16} />
+                            <Icon icon="playlistAdd" size={16} />
                           </ActionIcon>
                         </Group>
                       </Flex>

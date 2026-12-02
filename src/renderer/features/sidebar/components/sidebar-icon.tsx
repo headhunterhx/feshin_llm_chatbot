@@ -29,6 +29,7 @@ import { generatePath, useLocation } from 'react-router';
 import styles from './sidebar-icon.module.css';
 
 import { AppRoute } from '/@/renderer/router/routes';
+import { Icon } from '/@/shared/components/icon/icon';
 import { LibraryItem } from '/@/shared/types/domain-types';
 
 interface SidebarIconProps {
@@ -45,6 +46,8 @@ export const SidebarIcon = ({ active, route, size }: SidebarIconProps) => {
             case AppRoute.HOME:
                 if (isActive) return <RiHome6Fill size={size} />;
                 return <RiHome6Line size={size} />;
+            case AppRoute.ASSISTANT:
+                return <Icon icon="related" size={size} />;
             case AppRoute.LIBRARY_ALBUM_ARTISTS:
                 if (isActive) return <RiUserVoiceFill size={size} />;
                 return <RiUserVoiceLine size={size} />;

@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 
 import { Button, Flex, TextInput } from '@mantine/core';
-import { IconSend } from '@tabler/icons-react';
 
+import { Icon } from '/@/shared/components/icon/icon';
 import { useAssistantStore } from '../store';
 
 interface ChatInputProps {
@@ -55,7 +55,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({ onSubmit, isLoading }) => 
         variant="gradient"
         gradient={{ from: 'blue', to: 'cyan' }}
       >
-        <IconSend size={18} />
+        <Icon icon="arrowRight" size={18} />
       </Button>
     </Flex>
   );

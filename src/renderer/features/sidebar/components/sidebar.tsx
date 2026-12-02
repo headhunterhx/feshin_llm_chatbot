@@ -50,6 +50,7 @@ import { Tooltip } from '/@/shared/components/tooltip/tooltip';
 import { useImageHashUrl } from '/@/shared/hooks/use-image-hash-url';
 import { ExplicitStatus, LibraryItem } from '/@/shared/types/domain-types';
 import { Platform } from '/@/shared/types/types';
+import { AppRoute } from '/@/renderer/router/routes';
 
 const SidebarPlaylistSection = () => {
     const isAddDragActive = useSidebarPlaylistAddDragMonitor();
@@ -110,9 +111,17 @@ export const Sidebar = () => {
     }, [sidebarItems, translatedSidebarItemMap]);
 
     /* Library accordion: only items with a route (exclude Collections section) */
-    const libraryItemsWithRoute = useMemo(
-        () => sidebarItemsWithRoute.filter((item) => item.id !== 'Collections' && item.route),
-        [sidebarItemsWithRoute],
+    const libraryItemsWithRoute: SidebarItemType[] = useMemo(
+        () => [
+            ...sidebarItemsWithRoute.filter((item) => item.id !== 'Collections' && item.route),
+            {
+                disabled: false,
+                id: 'Assistant',
+                label: t('page.sidebar.assistant'),
+                route: AppRoute.ASSISTANT,
+            },
+        ],
+        [sidebarItemsWithRoute, t],
     );
 
     const isCustomWindowBar =
