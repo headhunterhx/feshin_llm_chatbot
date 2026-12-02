@@ -59,9 +59,7 @@ ipcMain.handle('assistant-chat', async (_event, data: AssistantChatOptions) => {
         return await provider.chat(data);
     } catch (error) {
         log.error('assistant-chat failed', { error: String(error) });
-        throw new Error(
-            'The assistant could not reach Ollama. Check that it is running and the URL in settings is correct.',
-        );
+        throw new Error(error instanceof Error ? error.message : String(error));
     }
 });
 

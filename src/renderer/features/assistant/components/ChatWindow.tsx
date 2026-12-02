@@ -1,10 +1,12 @@
 import React from 'react';
 
-import { Box, Container, Flex, Title } from '@mantine/core';
+import { ActionIcon, Box, Container, Flex, Title } from '@mantine/core';
+import { useNavigate } from 'react-router';
 
 import { ChatInput } from './ChatInput';
 import { MessageList } from './MessageList';
 import { useAssistantStore } from '../store';
+import { Icon } from '/@/shared/components/icon/icon';
 
 interface ChatWindowProps {
   onSubmit: (message: string) => void;
@@ -12,12 +14,19 @@ interface ChatWindowProps {
 
 export const ChatWindow: React.FC<ChatWindowProps> = ({ onSubmit }) => {
   const { messages, isLoading } = useAssistantStore();
+  const navigate = useNavigate();
 
   return (
     <Container size="md" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <Flex direction="column" style={{ flex: 1, height: '100%' }}>
+      <Flex direction="column" style={{ flex: 1, height: '100%', minHeight: 0 }}>
         <Box style={{ textAlign: 'center', padding: '1rem' }}>
-          <Title order={2}>Music Assistant</Title>
+          <Flex align="center" justify="space-between">
+            <ActionIcon aria-label="Go back" onClick={() => navigate(-1)} variant="subtle">
+              <Icon icon="arrowLeft" />
+            </ActionIcon>
+            <Title order={2}>Music Assistant</Title>
+            <Box style={{ width: 36 }} />
+          </Flex>
           <p>Ask for music by mood or time of day</p>
         </Box>
 

@@ -12,6 +12,7 @@ export const GET_LIBRARY_OVERVIEW_TOOL: AssistantToolDefinition = {
         properties: {},
         required: [],
     },
+    type: 'function',
 };
 
 export const SEARCH_TRACKS_TOOL: AssistantToolDefinition = {
@@ -68,6 +69,7 @@ export const SEARCH_TRACKS_TOOL: AssistantToolDefinition = {
         },
         required: [],
     },
+    type: 'function',
 };
 
 export const GET_TRACK_FEATURES_TOOL: AssistantToolDefinition = {
@@ -84,6 +86,7 @@ export const GET_TRACK_FEATURES_TOOL: AssistantToolDefinition = {
         },
         required: ['trackIds'],
     },
+    type: 'function',
 };
 
 export const PLAY_TRACKS_TOOL: AssistantToolDefinition = {
@@ -105,6 +108,7 @@ export const PLAY_TRACKS_TOOL: AssistantToolDefinition = {
         },
         required: ['trackIds', 'mode'],
     },
+    type: 'function',
 };
 
 export const ALL_TOOLS = [

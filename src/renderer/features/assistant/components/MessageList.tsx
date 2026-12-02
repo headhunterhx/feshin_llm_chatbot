@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import { ActionIcon, Box, Flex, Group, Paper, Text } from '@mantine/core';
+import { generatePath, useNavigate } from 'react-router';
 
 import { Icon } from '/@/shared/components/icon/icon';
 import type { AssistantChatMessage } from '/@/shared/types/assistant';
 import { openCreatePrefilledPlaylistModal } from '/@/renderer/features/playlists/components/create-playlist-form';
+import { AppRoute } from '/@/renderer/router/routes';
 import { useCurrentServer, usePlayerActions } from '/@/renderer/store';
 import { ConfirmModal, closeAllModals, openModal } from '/@/shared/components/modal/modal';
 import type { Song } from '/@/shared/types/domain-types';
@@ -18,7 +20,14 @@ interface MessageListProps {
 export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
   const { searchResults } = useAssistantStore();
   const server = useCurrentServer();
+  const navigate = useNavigate();
   const { addToQueueByType, setQueue } = usePlayerActions();
+  const messageListRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const messageList = messageListRef.current;
+    messageList?.scrollTo({ behavior: 'smooth', top: messageList.scrollHeight });
+  }, [messages]);
 
   const handlePlay = (tracks: Song[]) => {
     openModal({
@@ -39,7 +48,11 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
 
   const handleSavePlaylist = (tracks: Song[]) => {
     if (!server) return;
-    openCreatePrefilledPlaylistModal(server, tracks);
+    openCreatePrefilledPlaylistModal(server, tracks, undefined, (playlistId) => {
+      navigate(
+        generatePath(AppRoute.PLAYLISTS_DETAIL_SONGS, { playlistId }),
+      );
+    });
   };
 
   const handleQueueAction = (tracks: Song[], mode: Play) => {
@@ -61,7 +74,7 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
   };
 
   return (
-    <Box style={{ flex: 1, overflowY: 'auto', padding: '1rem' }}>
+    <Box ref={messageListRef} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '1rem' }}>
       {messages.map((message, index) => {
         const isUser = message.role === 'user';
 
@@ -84,7 +97,7 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
               ) : (
                 <Icon icon="related" size={20} style={{ marginRight: '0.5rem' }} />
               )}
-              <Text weight={600}>
+              <Text fw={600}>
                 {isUser ? 'You' : 'Assistant'}
               </Text>
             </Box>
@@ -93,7 +106,7 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
             {/* Show action buttons for tool results */}
             {message.toolCalls && message.toolCalls.length > 0 && (
               <Box style={{ marginTop: '0.5rem' }}>
-                <Text size="sm" weight={500}>Tools called:</Text>
+                <Text size="sm" fw={500}>Tools called:</Text>
                 {message.toolCalls.map((toolCall, i) => (
                   <Text key={i} size="sm">
                     • {toolCall.function.name}
@@ -104,8 +117,8 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
 
             {!isUser && searchResults && searchResults.length > 0 && index === messages.length - 1 && (
               <Box style={{ marginTop: '1rem' }}>
-                <Text size="sm" weight={500}>Search Results:</Text>
-                <Group spacing="xs" mb="sm">
+                <Text size="sm" fw={500}>Search Results:</Text>
+                <Group gap="xs" mb="sm">
                   <ActionIcon
                     variant="filled"
                     size="lg"
@@ -139,19 +152,19 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
                     <Icon icon="mediaNext" size={18} />
                   </ActionIcon>
                 </Group>
-                <Group spacing="xs" style={{ flexWrap: 'wrap', marginTop: '0.5rem' }}>
+                <Group gap="xs" style={{ flexWrap: 'wrap', marginTop: '0.5rem' }}>
                   {searchResults.map((track: Song, idx: number) => (
                     <Paper key={idx} p="sm" radius="md" style={{ width: '100%', maxWidth: 300 }}>
                       <Flex justify="space-between" align="center">
                         <Box>
-                          <Text size="sm" weight={600}>{track.name}</Text>
+                          <Text size="sm" fw={600}>{track.name}</Text>
                           <Text size="xs" color="dimmed">{track.artistName}</Text>
                           <Text size="xs" color="dimmed">{track.album}</Text>
                           {track.bpm !== null && (
                             <Text size="xs" color="dimmed">{`${track.bpm} BPM`}</Text>
                           )}
                         </Box>
-                        <Group spacing="xs">
+                        <Group gap="xs">
                           <ActionIcon
                             variant="light"
                             size="sm"

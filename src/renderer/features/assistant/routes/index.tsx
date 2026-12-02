@@ -98,8 +98,12 @@ export const AssistantRoute: React.FC = () => {
         {
           role: 'system',
           content:
-            'You are a music assistant for the user local library only. Never invent songs or IDs. ' +
-            'Call tools to find tracks, then answer with track IDs only from tool results. ' +
+            'You can access the user\'s connected music library with the provided tools. ' +
+            'For track recommendations, playlist requests, or requests to find songs, you must call search_tracks. ' +
+            'Never claim you cannot access the library or offer an external catalog. ' +
+            'If a tool returns no matching tracks, say so plainly. Never invent songs or IDs. ' +
+            'Use tools to find tracks, and only mention tracks returned by the tools. ' +
+            'When you have enough results, stop calling tools and answer the user. ' +
             'Use get_track_features for BPM or server/Last.fm tags when search results need refinement. ' +
             'Use fewer vocal tracks, faster or slower ranges, and play_tracks next/last for refinement requests. ' +
             'Use gentle rising 90-115 BPM for morning, 100-125 for focus, 70-100 for evening, ' +
@@ -110,15 +114,22 @@ export const AssistantRoute: React.FC = () => {
       ];
 
       let lastTracks: Song[] | null = null;
+      let searchedTracks = false;
+      let receivedFinalResponse = false;
       for (let step = 0; step < 4; step++) {
         const result = await assistantAPI.chat({ messages: chatMessages, tools });
         chatMessages.push(result.message);
 
         if (!result.message.toolCalls?.length) {
+          receivedFinalResponse = true;
           setSearchResults(lastTracks);
           addMessage({
             role: 'assistant',
-            content: result.message.content,
+            content: searchedTracks
+              ? lastTracks?.length
+                ? `I found ${lastTracks.length} tracks in your connected library. See the results below.`
+                : 'No tracks matched those filters in your connected library. Try broadening your request.'
+              : result.message.content,
             toolCalls: result.message.toolCalls,
           });
           setAssistantLoading(false);
@@ -178,6 +189,7 @@ export const AssistantRoute: React.FC = () => {
           }
 
           if (call.function.name === 'search_tracks') {
+            searchedTracks = true;
             const genres = await api.controller.getGenreList({
               apiClientProps: { serverId: server.id },
               query: {
@@ -383,12 +395,25 @@ export const AssistantRoute: React.FC = () => {
           });
         }
       }
+      if (!receivedFinalResponse) {
+        setSearchResults(lastTracks);
+        addMessage({
+          role: 'assistant',
+          content: searchedTracks
+            ? lastTracks?.length
+              ? `I found ${lastTracks.length} tracks in your connected library. See the results below.`
+              : 'No tracks matched those filters in your connected library. Try broadening your request.'
+            : 'I could not finish this request. Please try a more specific request.',
+        });
+      }
       setAssistantLoading(false);
     } catch (error) {
       logger.error('Assistant chat failed', { error });
       addMessage({
         role: 'assistant',
-        content: 'Sorry, I encountered an error while processing your request.',
+        content: error instanceof Error
+          ? error.message
+          : 'Sorry, I encountered an error while processing your request.',
       });
       setAssistantLoading(false);
     }

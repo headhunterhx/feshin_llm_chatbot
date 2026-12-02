@@ -82,7 +82,19 @@ export class OllamaProvider implements AssistantProvider {
 
         const body: Record<string, unknown> = {
             keep_alive: keepAlive,
-            messages: options.messages,
+            messages: options.messages.map(({ content, role, toolCalls, toolName }) => ({
+                content,
+                role,
+                ...(toolCalls?.length
+                    ? {
+                          tool_calls: toolCalls.map(({ function: functionCall }) => ({
+                              function: functionCall,
+                              type: 'function',
+                          })),
+                      }
+                    : {}),
+                ...(toolName ? { tool_name: toolName } : {}),
+            })),
             model,
             stream: false,
         };

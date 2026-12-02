@@ -33,6 +33,7 @@ export interface AssistantToolDefinition {
     name: string;
     // JSON Schema for the tool arguments.
     parameters: Record<string, unknown>;
+    type: 'function';
 }
 
 export interface ToolResult {

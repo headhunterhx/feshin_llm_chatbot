@@ -32,10 +32,15 @@ import { ServerFeature } from '/@/shared/types/features-types';
 
 interface CreatePlaylistFormProps {
     onCancel: () => void;
+    onPlaylistCreated?: (playlistId: string) => void;
     songs?: Song[];
 }
 
-export const CreatePlaylistForm = ({ onCancel, songs }: CreatePlaylistFormProps) => {
+export const CreatePlaylistForm = ({
+    onCancel,
+    onPlaylistCreated,
+    songs,
+}: CreatePlaylistFormProps) => {
     const { t } = useTranslation();
 
     const createPlaylistMutation = useCreatePlaylist({});
@@ -107,7 +112,11 @@ export const CreatePlaylistForm = ({ onCancel, songs }: CreatePlaylistFormProps)
                         message: t('form.createPlaylist.success'),
                     });
 
-                    handlePlaylistPrefilling(data?.id);
+                    if (songs?.length) {
+                        handlePlaylistPrefilling(data?.id);
+                    } else if (data?.id) {
+                        onPlaylistCreated?.(data.id);
+                    }
 
                     onCancel();
                 },
@@ -134,6 +143,9 @@ export const CreatePlaylistForm = ({ onCancel, songs }: CreatePlaylistFormProps)
                         message: `${err.message}`,
                         title: t('error.genericError'),
                     });
+                },
+                onSuccess: () => {
+                    onPlaylistCreated?.(playlistId);
                 },
             },
         );
@@ -248,11 +260,18 @@ export const openCreatePrefilledPlaylistModal = (
     server?: ServerListItem,
     songs?: Song[],
     e?: MouseEvent<HTMLButtonElement>,
+    onPlaylistCreated?: (playlistId: string) => void,
 ) => {
     e?.stopPropagation();
 
     openModal({
-        children: <CreatePlaylistForm onCancel={() => closeAllModals()} songs={songs} />,
+        children: (
+            <CreatePlaylistForm
+                onCancel={() => closeAllModals()}
+                onPlaylistCreated={onPlaylistCreated}
+                songs={songs}
+            />
+        ),
         size: server?.type === ServerType?.NAVIDROME ? 'xl' : 'sm',
         title: t('form.createPrefilledPlaylist.title'),
     });
