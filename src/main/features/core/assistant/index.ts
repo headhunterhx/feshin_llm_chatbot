@@ -12,6 +12,8 @@ import {
     readAssistantSettings,
     writeAssistantSettings,
 } from './ollama-provider';
+import { fetchOnlinePlaylistReference } from './deezer-playlists';
+import { fetchListenBrainzRecommendations } from './listenbrainz';
 
 import { ALL_TOOLS } from './tools';
 import './tools';
@@ -82,3 +84,35 @@ ipcMain.handle('assistant-settings-set', (_event, data: unknown): AssistantSetti
 ipcMain.handle('assistant-tools-get', () => {
     return ALL_TOOLS;
 });
+
+ipcMain.handle(
+    'assistant-listenbrainz-recommendations',
+    async (_event, username: unknown, limit: unknown) => {
+        if (typeof username !== 'string' || !username.trim()) {
+            throw new Error('A ListenBrainz username is required');
+        }
+
+        const count =
+            typeof limit === 'number' && Number.isFinite(limit)
+                ? Math.max(1, Math.min(50, Math.floor(limit)))
+                : 50;
+
+        return fetchListenBrainzRecommendations(username.trim(), count);
+    },
+);
+
+ipcMain.handle(
+    'assistant-online-playlist-search',
+    async (_event, query: unknown) => {
+        if (typeof query !== 'string' || !query.trim() || query.trim().length > 160) {
+            throw new Error('A playlist search query between 1 and 160 characters is required');
+        }
+
+        try {
+            return await fetchOnlinePlaylistReference(query.trim());
+        } catch (error) {
+            log.warn('Online playlist lookup failed', { error: String(error) });
+            throw new Error(error instanceof Error ? error.message : String(error));
+        }
+    },
+);

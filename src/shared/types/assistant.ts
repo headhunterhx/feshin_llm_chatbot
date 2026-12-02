@@ -11,6 +11,26 @@ export interface AssistantSettings {
     keepAlive: string;
 }
 
+export interface ListenBrainzRecommendation {
+    artist: string;
+    recordingMbid: string;
+    score: number;
+    title: string;
+}
+
+export interface OnlinePlaylistTrack {
+    alternateTitles: string[];
+    artist: string;
+    title: string;
+}
+
+export interface OnlinePlaylistReference {
+    title: string;
+    trackCount: number;
+    tracks: OnlinePlaylistTrack[];
+    url: string;
+}
+
 export interface AssistantToolCall {
     id: string;
     function: {

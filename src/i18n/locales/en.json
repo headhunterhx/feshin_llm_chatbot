@@ -1066,6 +1066,8 @@
         "listenbrainz": "Show ListenBrainz links",
         "lastfmApiKey_description": "The API key for {{lastfm}}. Required for cover art",
         "lastfmApiKey": "{{lastfm}} API key",
+        "listenBrainzUsername_description": "Your ListenBrainz username. Recommendations require a profile with listening history. No API key is needed.",
+        "listenBrainzUsername": "ListenBrainz username for recommendations",
         "lyricFetch_description": "Fetch lyrics from the selected providers",
         "lyricFetch": "Fetch lyrics from the internet",
         "lyricFetchProvider_description": "Select the providers to fetch lyrics from",

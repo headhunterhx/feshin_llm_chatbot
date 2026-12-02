@@ -15,6 +15,7 @@ import { NumberInput } from '/@/shared/components/number-input/number-input';
 import { Select } from '/@/shared/components/select/select';
 import { Slider } from '/@/shared/components/slider/slider';
 import { Switch } from '/@/shared/components/switch/switch';
+import { TextInput } from '/@/shared/components/text-input/text-input';
 import { toast } from '/@/shared/components/toast/toast';
 
 export const ScrobbleSettings = memo(() => {
@@ -23,6 +24,9 @@ export const ScrobbleSettings = memo(() => {
     const { setSettings } = useSettingsStoreActions();
 
     const scrobbleMinimumMode = useSettingsStore((state) => state.playback.scrobble.minimumMode);
+    const listenBrainzUsername = useSettingsStore(
+        (state) => state.general.listenBrainzUsername,
+    );
 
     const scrobbleOptions: SettingOption[] = [
         {
@@ -176,6 +180,24 @@ export const ScrobbleSettings = memo(() => {
             }),
             isHidden: !('Notification' in window),
             title: t('setting.notify'),
+        },
+        {
+            control: (
+                <TextInput
+                    defaultValue={listenBrainzUsername}
+                    onBlur={(e) => {
+                        setSettings({
+                            general: {
+                                listenBrainzUsername: e.currentTarget.value.trim(),
+                            },
+                        });
+                    }}
+                />
+            ),
+            description: t('setting.listenBrainzUsername', {
+                context: 'description',
+            }),
+            title: t('setting.listenBrainzUsername'),
         },
     ];
 

@@ -3,6 +3,8 @@ import type {
     AssistantChatResult,
     AssistantStatus,
     AssistantToolDefinition,
+    ListenBrainzRecommendation,
+    OnlinePlaylistReference,
 } from '/@/shared/types/assistant';
 
 export class AssistantAPI {
@@ -35,5 +37,18 @@ export class AssistantAPI {
     async getTools(): Promise<AssistantToolDefinition[]> {
         if (!window.api?.assistant) return [];
         return window.api.assistant.getTools();
+    }
+
+    async getListenBrainzRecommendations(
+        username: string,
+        limit: number,
+    ): Promise<ListenBrainzRecommendation[]> {
+        if (!window.api?.assistant) throw new Error('Assistant IPC is unavailable');
+        return window.api.assistant.getListenBrainzRecommendations(username, limit);
+    }
+
+    async searchOnlinePlaylist(query: string): Promise<OnlinePlaylistReference | null> {
+        if (!window.api?.assistant) throw new Error('Assistant IPC is unavailable');
+        return window.api.assistant.searchOnlinePlaylist(query);
     }
 }

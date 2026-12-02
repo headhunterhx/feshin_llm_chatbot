@@ -7,6 +7,8 @@ describe('Assistant tool definitions', () => {
         expect(ALL_TOOLS.map((tool) => tool.name)).toEqual([
             'get_library_overview',
             'search_tracks',
+            'search_online_playlist',
+            'get_recommendations',
             'get_track_features',
             'play_tracks',
         ]);
@@ -15,5 +17,12 @@ describe('Assistant tool definitions', () => {
     it('defines bounded search parameters', () => {
         const search = ALL_TOOLS.find((tool) => tool.name === 'search_tracks');
         expect(search?.parameters).toHaveProperty('properties.limit');
+        expect(search?.parameters).toHaveProperty('properties.searchTerm');
+
+        const onlinePlaylist = ALL_TOOLS.find((tool) => tool.name === 'search_online_playlist');
+        expect(onlinePlaylist?.parameters).toHaveProperty('properties.searchTerm');
+
+        const recommendations = ALL_TOOLS.find((tool) => tool.name === 'get_recommendations');
+        expect(recommendations?.parameters).toHaveProperty('properties.limit');
     });
 });

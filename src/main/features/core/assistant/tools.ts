@@ -16,11 +16,15 @@ export const GET_LIBRARY_OVERVIEW_TOOL: AssistantToolDefinition = {
 };
 
 export const SEARCH_TRACKS_TOOL: AssistantToolDefinition = {
-    description: 'Search tracks in the library with various filters including genres, year range, BPM range, artists, and play counts.',
+    description: 'Search tracks in the library, including specific song, artist, album, or soundtrack titles, with optional filters.',
     name: 'search_tracks',
     parameters: {
         type: 'object',
         properties: {
+            searchTerm: {
+                type: 'string',
+                description: 'A concise name for a specific song, artist, album, or soundtrack. Do not use for mood or instrument requests.',
+            },
             genres: {
                 type: 'array',
                 items: { type: 'string' },
@@ -72,6 +76,38 @@ export const SEARCH_TRACKS_TOOL: AssistantToolDefinition = {
     type: 'function',
 };
 
+export const SEARCH_ONLINE_PLAYLIST_TOOL: AssistantToolDefinition = {
+    description: 'Find a relevant public Deezer playlist as a reference and return only tracks that also exist in the connected library.',
+    name: 'search_online_playlist',
+    parameters: {
+        type: 'object',
+        properties: {
+            searchTerm: {
+                type: 'string',
+                description: 'A concise mood, artist, soundtrack, or playlist theme to search online',
+            },
+        },
+        required: ['searchTerm'],
+    },
+    type: 'function',
+};
+
+export const GET_RECOMMENDATIONS_TOOL: AssistantToolDefinition = {
+    description: 'Get personalized recommendations from the configured ListenBrainz profile, returning only tracks found in the connected library.',
+    name: 'get_recommendations',
+    parameters: {
+        type: 'object',
+        properties: {
+            limit: {
+                type: 'number',
+                description: 'Maximum number of matching library tracks to return, up to 50',
+            },
+        },
+        required: [],
+    },
+    type: 'function',
+};
+
 export const GET_TRACK_FEATURES_TOOL: AssistantToolDefinition = {
     description: 'Get server metadata and cached Last.fm tags for track IDs from the library.',
     name: 'get_track_features',
@@ -114,6 +150,8 @@ export const PLAY_TRACKS_TOOL: AssistantToolDefinition = {
 export const ALL_TOOLS = [
     GET_LIBRARY_OVERVIEW_TOOL,
     SEARCH_TRACKS_TOOL,
+    SEARCH_ONLINE_PLAYLIST_TOOL,
+    GET_RECOMMENDATIONS_TOOL,
     GET_TRACK_FEATURES_TOOL,
     PLAY_TRACKS_TOOL,
 ] as const;

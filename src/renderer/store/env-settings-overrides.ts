@@ -238,6 +238,11 @@ const ENV_SETTING_SPECS: EnvSettingSpec[] = [
     { key: 'FS_GENERAL_LASTFM_API_KEY', path: ['general', 'lastfmApiKey'], type: 'string' },
     { key: 'FS_GENERAL_LAST_FM', path: ['general', 'lastFM'], type: 'bool' },
     { key: 'FS_GENERAL_LISTEN_BRAINZ', path: ['general', 'listenBrainz'], type: 'bool' },
+    {
+        key: 'FS_GENERAL_LISTEN_BRAINZ_USERNAME',
+        path: ['general', 'listenBrainzUsername'],
+        type: 'string',
+    },
     { key: 'FS_GENERAL_MUSIC_BRAINZ', path: ['general', 'musicBrainz'], type: 'bool' },
     { key: 'FS_GENERAL_QOBUZ', path: ['general', 'qobuz'], type: 'bool' },
     { key: 'FS_GENERAL_SPOTIFY', path: ['general', 'spotify'], type: 'bool' },

@@ -6,6 +6,8 @@ import type {
     AssistantSettings,
     AssistantStatus,
     AssistantToolDefinition,
+    ListenBrainzRecommendation,
+    OnlinePlaylistReference,
 } from '/@/shared/types/assistant';
 
 const getStatus = (): Promise<AssistantStatus> => {
@@ -30,11 +32,24 @@ const getTools = (): Promise<AssistantToolDefinition[]> => {
     return ipcRenderer.invoke('assistant-tools-get');
 };
 
+const getListenBrainzRecommendations = (
+    username: string,
+    limit: number,
+): Promise<ListenBrainzRecommendation[]> => {
+    return ipcRenderer.invoke('assistant-listenbrainz-recommendations', username, limit);
+};
+
+const searchOnlinePlaylist = (query: string): Promise<OnlinePlaylistReference | null> => {
+    return ipcRenderer.invoke('assistant-online-playlist-search', query);
+};
+
 export const assistant = {
     chat,
+    getListenBrainzRecommendations,
     getSettings,
     getStatus,
     getTools,
+    searchOnlinePlaylist,
     setSettings,
 };
 

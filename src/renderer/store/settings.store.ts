@@ -550,6 +550,7 @@ export const GeneralSettingsSchema = z.object({
     lastFM: z.boolean(),
     lastfmApiKey: z.string(),
     listenBrainz: z.boolean(),
+    listenBrainzUsername: z.string(),
     microtonalPitchControls: z.boolean(),
     musicBrainz: z.boolean(),
     nativeAspectRatio: z.boolean(),
@@ -1375,6 +1376,7 @@ const initialState: SettingsState = {
         lastFM: true,
         lastfmApiKey: '',
         listenBrainz: true,
+        listenBrainzUsername: '',
         microtonalPitchControls: false,
         musicBrainz: true,
         nativeAspectRatio: false,
@@ -3206,6 +3208,9 @@ export const usePathReplace = () =>
 
 export const useLastfmApiKey = () =>
     useSettingsStore((state) => state.general.lastfmApiKey, shallow);
+
+export const useListenBrainzUsername = () =>
+    useSettingsStore((state) => state.general.listenBrainzUsername, shallow);
 
 export const useSidebarPanelOrder = () =>
     useSettingsStore((state) => state.general.sidebarPanelOrder, shallow);
