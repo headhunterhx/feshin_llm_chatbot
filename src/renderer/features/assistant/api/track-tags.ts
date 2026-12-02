@@ -47,20 +47,38 @@ export const filterTracksByTags = async (
     serverId: string,
     tracks: import('/@/shared/types/domain-types').Song[],
     requestedTags: string[],
-): Promise<import('/@/shared/types/domain-types').Song[]> => {
-    if (requestedTags.length === 0) return tracks;
+): Promise<{
+    metadataAvailable: boolean;
+    tracks: import('/@/shared/types/domain-types').Song[];
+}> => {
+    if (requestedTags.length === 0) {
+        return { metadataAvailable: true, tracks };
+    }
+
     const normalized = requestedTags.map((tag) => tag.toLowerCase());
 
-    const matches = await Promise.all(tracks.map(async (track) => {
-        const serverTags = Object.values(track.tags ?? {})
-            .flat()
-            .map((tag) => tag.toLowerCase());
-        const cached = await readTrackTagsCache(serverId, track.id);
-        const lastfmTags = (cached?.lastfm ?? []).map((tag) => tag.toLowerCase());
-        return normalized.some((tag) =>
-            serverTags.includes(tag) || lastfmTags.includes(tag),
-        );
-    }));
+    const tagResults = await Promise.all(
+        tracks.map(async (track) => {
+            const serverTags = Object.values(track.tags ?? {})
+                .flat()
+                .map((tag) => tag.toLowerCase());
+            const cached = await readTrackTagsCache(serverId, track.id);
+            const lastfmTags = (cached?.lastfm ?? []).map((tag) => tag.toLowerCase());
+            const allTags = [...serverTags, ...lastfmTags];
 
-    return tracks.filter((_track, index) => matches[index]);
+            return {
+                hasMetadata: allTags.length > 0,
+                matches: normalized.some((tag) => allTags.includes(tag)),
+            };
+        }),
+    );
+
+    const metadataAvailable = tagResults.some(({ hasMetadata }) => hasMetadata);
+
+    return {
+        metadataAvailable,
+        tracks: metadataAvailable
+            ? tracks.filter((_track, index) => tagResults[index].matches)
+            : tracks,
+    };
 };

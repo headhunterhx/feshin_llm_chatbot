@@ -87,6 +87,18 @@ export const AssistantRoute: React.FC = () => {
       role: 'user',
       content: message,
     };
+    const previousMessage = messages[messages.length - 1];
+    const acceptsSearchSuggestion = /^(?:yes|yeah|sure|ok(?:ay)?|please|[1-9]\d*)\b/i.test(
+      message.trim(),
+    );
+    const isMusicSearchFollowUp =
+      acceptsSearchSuggestion &&
+      previousMessage?.role === 'assistant' &&
+      /\b(?:search|track|playlist|mix)\b/i.test(previousMessage.content) &&
+      /\b(?:would you like|try|option|different approach)\b/i.test(previousMessage.content);
+    const shouldSearchTracks =
+      /\b(?:playlist|mix|songs?|tracks?|music|recommend)\b/i.test(message) ||
+      isMusicSearchFollowUp;
     addMessage(userMessage);
     setInput('');
 
@@ -115,20 +127,68 @@ export const AssistantRoute: React.FC = () => {
 
       let lastTracks: Song[] | null = null;
       let searchedTracks = false;
+      let genreFilterUnavailable = false;
+      let bpmUnavailable = false;
+      let tagMetadataUnavailable = false;
+      let tagFilterUnmatched = false;
+      let fallbackSearchUsed = false;
       let receivedFinalResponse = false;
+      const getSearchResultMessage = () => {
+        if (!lastTracks?.length) {
+          return 'No tracks matched those filters in your connected library. Try broadening your request.';
+        }
+
+        const limitations: string[] = [];
+        if (fallbackSearchUsed) {
+          limitations.push('I used a fallback search because the assistant did not complete its mood search');
+        }
+        if (genreFilterUnavailable) {
+          limitations.push('the requested genres are not in your library genre list, so these results use other filters only');
+        }
+        if (bpmUnavailable) {
+          limitations.push('BPM data is missing, so I could not verify their tempo');
+        }
+        if (tagMetadataUnavailable) {
+          limitations.push('mood tags are unavailable, so I could not verify the mood');
+        } else if (tagFilterUnmatched) {
+          limitations.push('no tracks matched the requested mood tags, so these results match the other filters only');
+        }
+
+        return limitations.length > 0
+          ? `I found ${lastTracks.length} tracks in your connected library, but ${limitations.join(' and ')}. See the results below.`
+          : `I found ${lastTracks.length} tracks in your connected library. See the results below.`;
+      };
+
       for (let step = 0; step < 4; step++) {
         const result = await assistantAPI.chat({ messages: chatMessages, tools });
         chatMessages.push(result.message);
+        const toolCalls = [...(result.message.toolCalls ?? [])];
 
-        if (!result.message.toolCalls?.length) {
+        if (shouldSearchTracks && !searchedTracks && (!toolCalls.length || step === 3)) {
+          toolCalls.push({
+            function: {
+              arguments: /\b(?:late[ -]?night|night)\b/i.test(message)
+                ? { bpmRange: [70, 100], limit: 20 }
+                : { limit: 20 },
+              name: 'search_tracks',
+            },
+            id: `fallback-search-${step}`,
+          });
+          fallbackSearchUsed = true;
+          chatMessages[chatMessages.length - 1] = {
+            ...result.message,
+            content: '',
+            toolCalls,
+          };
+        }
+
+        if (!toolCalls.length) {
           receivedFinalResponse = true;
           setSearchResults(lastTracks);
           addMessage({
             role: 'assistant',
             content: searchedTracks
-              ? lastTracks?.length
-                ? `I found ${lastTracks.length} tracks in your connected library. See the results below.`
-                : 'No tracks matched those filters in your connected library. Try broadening your request.'
+              ? getSearchResultMessage()
               : result.message.content,
             toolCalls: result.message.toolCalls,
           });
@@ -136,7 +196,7 @@ export const AssistantRoute: React.FC = () => {
           break;
         }
 
-        for (const call of result.message.toolCalls) {
+        for (const call of toolCalls) {
           const args = call.function.arguments;
           let output = '[]';
 
@@ -190,6 +250,10 @@ export const AssistantRoute: React.FC = () => {
 
           if (call.function.name === 'search_tracks') {
             searchedTracks = true;
+            genreFilterUnavailable = false;
+            bpmUnavailable = false;
+            tagMetadataUnavailable = false;
+            tagFilterUnmatched = false;
             const genres = await api.controller.getGenreList({
               apiClientProps: { serverId: server.id },
               query: {
@@ -209,6 +273,7 @@ export const AssistantRoute: React.FC = () => {
               .filter((genre) => requestedGenres.some((name) =>
                 name.toLowerCase() === genre.name.toLowerCase()))
               .map((genre) => genre.id);
+            genreFilterUnavailable = requestedGenres.length > 0 && genreIds.length === 0;
             const limit = typeof args.limit === 'number'
               ? Math.max(1, Math.min(50, Math.floor(args.limit)))
               : 50;
@@ -248,6 +313,8 @@ export const AssistantRoute: React.FC = () => {
             if (bpmRange && typeof bpmRange[0] === 'number') {
               if (typeof bpmRange[1] === 'number') {
                 tracks = filterTracksByBpm(tracks, bpmRange as BpmRange);
+                bpmUnavailable =
+                  tracks.length > 0 && tracks.every((track) => track.bpm === null);
               }
             }
             if (typeof args.minPlays === 'number') {
@@ -262,7 +329,13 @@ export const AssistantRoute: React.FC = () => {
               ? args.tags.filter((tag): tag is string => typeof tag === 'string')
               : [];
             if (requestedTags.length > 0) {
-              tracks = await filterTracksByTags(server.id, tracks, requestedTags);
+              const tagResult = await filterTracksByTags(server.id, tracks, requestedTags);
+              if (tagResult.tracks.length === 0 && tracks.length > 0) {
+                tagFilterUnmatched = true;
+              } else {
+                tracks = tagResult.tracks;
+                tagMetadataUnavailable = tracks.length > 0 && !tagResult.metadataAvailable;
+              }
             }
             tracks = tracks.slice(0, limit);
             lastTracks = tracks;
@@ -400,9 +473,7 @@ export const AssistantRoute: React.FC = () => {
         addMessage({
           role: 'assistant',
           content: searchedTracks
-            ? lastTracks?.length
-              ? `I found ${lastTracks.length} tracks in your connected library. See the results below.`
-              : 'No tracks matched those filters in your connected library. Try broadening your request.'
+            ? getSearchResultMessage()
             : 'I could not finish this request. Please try a more specific request.',
         });
       }
