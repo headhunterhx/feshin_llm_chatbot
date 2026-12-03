@@ -175,7 +175,7 @@ export const AssistantRoute: React.FC = () => {
       !wantsOnlineRecommendations &&
       (hasPlaylistReferenceIntent || hasSimilarMusicIntent);
     const wantsLowEnergyPlaylist =
-      /\b(?:chill|late[ -]?night|night(?:[ -]?time)?|evening|bedtime|relax(?:ed)?|calm|mellow|ambient|downtempo|soft|slow)\b/i.test(
+      /\b(?:ambient|bedtime|calm|chill|gentle|late[ -]?night|laid[ -]?back|low[ -]?(?:energy|key)|mellow|night(?:[ -]?time)?|peaceful|quiet|relax(?:ed|ing)?|sleep(?:y)?|slow|soft|soothing)\b/i.test(
         recommendationRequestText,
       );
     const fallbackOnlinePlaylistSearchTerm = getPlaylistReferenceSearchTerm(
@@ -204,7 +204,7 @@ export const AssistantRoute: React.FC = () => {
             'For a specific song, album, or soundtrack, set searchTerm to its concise name. ' +
             'For album and soundtrack requests, include the tracks from matching albums. ' +
             'For playlist, mix, music-list, soundtrack, or album requests, return up to 50 tracks unless the user requests a different count. ' +
-            'Treat casual requests like "something for a nighttime chill list" as playlist requests. For playlist, mix, soundtrack, similar-to, or mood/genre-based music requests, call search_online_playlist with only the concise mood, genre, or artist keywords. It searches public Deezer playlists, then ListenBrainz playlists if Deezer has no matching library tracks, and returns only tracks from the connected library. ' +
+            'Treat casual requests like "something for a nighttime chill list" as playlist requests. Infer mood, energy, activity, and setting descriptors from natural language, including synonyms not listed here; examples include sad, happy, wistful, upbeat, low-energy, workout, focus, road trip, rainy day, and sleep. Recognize genre and subgenre names and variants such as classical, jazz or jazzy, hip-hop or hiphop, R&B, bluegrass, electronic, and Latin. Treat these as playlist descriptors, not artist names, and preserve them in the search query. For playlist, mix, soundtrack, similar-to, or mood/genre-based music requests, call search_online_playlist with only concise descriptor, genre, or artist keywords. It searches public Deezer playlists, then ListenBrainz playlists if Deezer has no matching library tracks, and returns only tracks from the connected library. ' +
             'For chill or late-night requests, prefer low-energy acoustic, ambient, downtempo, or mellow tracks. Never fill a mood playlist with random tracks, dance, or hard rock just to reach the requested count. ' +
             'Use search_tracks to supplement only when its filters match the user request. ' +
             'For recommendations based on the user\'s listening profile, call get_recommendations. ListenBrainz recommendations are profile-based, not seed-based, and only matching library tracks are returned. ' +
@@ -632,7 +632,7 @@ export const AssistantRoute: React.FC = () => {
             const playlistLimit = desiredPlaylistSize ?? 50;
             onlinePlaylistTracks = [];
 
-            if (!shouldSearchOnlinePlaylist || !searchTerm) {
+            if (!searchTerm) {
               onlinePlaylistMessage = 'I could not determine a suitable online playlist search.';
               output = JSON.stringify({ error: onlinePlaylistMessage });
             } else {
