@@ -135,7 +135,13 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
             radius="md"
             style={{
               marginBottom: '1rem',
-              backgroundColor: 'rgba(241, 245, 249, 0.8)',
+              backgroundColor: 'var(--theme-colors-background)',
+              color: 'var(--theme-colors-foreground)',
+              display: 'flex',
+              flexDirection: 'column',
+              maxHeight: '24rem',
+              minHeight: 0,
+              overflow: 'hidden',
             }}
           >
             <Box style={{ display: 'flex', alignItems: 'center', marginBottom: '0.5rem' }}>
@@ -176,40 +182,57 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
                 <Icon icon="mediaNext" size={18} />
               </ActionIcon>
             </Group>
-            <Group gap="xs" style={{ flexWrap: 'wrap', marginTop: '0.5rem' }}>
-              {searchResults.map((track: Song) => (
-                <Paper key={track.id} p="sm" radius="md" style={{ width: '100%', maxWidth: 300 }}>
-                  <Flex justify="space-between" align="center">
-                    <Box>
-                      <Text size="sm" fw={600}>{track.name}</Text>
-                      <Text size="xs" color="dimmed">{track.artistName}</Text>
-                      <Text size="xs" color="dimmed">{track.album}</Text>
-                      {track.bpm !== null && (
-                        <Text size="xs" color="dimmed">{`${track.bpm} BPM`}</Text>
-                      )}
-                    </Box>
-                    <Group gap="xs">
-                      <ActionIcon
-                        variant="light"
-                        size="sm"
-                        aria-label="Play track"
-                        onClick={() => handlePlay([track])}
-                      >
-                        <Icon icon="mediaPlay" size={16} />
-                      </ActionIcon>
-                      <ActionIcon
-                        variant="light"
-                        size="sm"
-                        aria-label="Save track as playlist"
-                        onClick={() => handleSavePlaylist([track])}
-                      >
-                        <Icon icon="playlistAdd" size={16} />
-                      </ActionIcon>
-                    </Group>
-                  </Flex>
-                </Paper>
-              ))}
-            </Group>
+            <ScrollArea
+              aria-label="Playlist track results"
+              style={{ maxHeight: '18rem', minHeight: 0 }}
+              tabIndex={0}
+            >
+              <Group gap="xs" style={{ flexWrap: 'wrap', marginTop: '0.5rem' }}>
+                {searchResults.map((track: Song) => (
+                  <Paper
+                    key={track.id}
+                    p="sm"
+                    radius="md"
+                    style={{
+                      width: '100%',
+                      maxWidth: 300,
+                      backgroundColor: 'var(--theme-colors-surface)',
+                      color: 'var(--theme-colors-surface-foreground)',
+                      border: '1px solid var(--theme-colors-border)',
+                    }}
+                  >
+                    <Flex justify="space-between" align="center">
+                      <Box>
+                        <Text size="md" fw={600}>{track.name}</Text>
+                        <Text size="sm" color="var(--theme-colors-foreground-muted)">{track.artistName}</Text>
+                        <Text size="sm" color="var(--theme-colors-foreground-muted)">{track.album}</Text>
+                        {track.bpm !== null && (
+                          <Text size="sm" color="var(--theme-colors-foreground-muted)">{`${track.bpm} BPM`}</Text>
+                        )}
+                      </Box>
+                      <Group gap="xs">
+                        <ActionIcon
+                          variant="light"
+                          size="sm"
+                          aria-label="Play track"
+                          onClick={() => handlePlay([track])}
+                        >
+                          <Icon icon="mediaPlay" size={16} />
+                        </ActionIcon>
+                        <ActionIcon
+                          variant="light"
+                          size="sm"
+                          aria-label="Save track as playlist"
+                          onClick={() => handleSavePlaylist([track])}
+                        >
+                          <Icon icon="playlistAdd" size={16} />
+                        </ActionIcon>
+                      </Group>
+                    </Flex>
+                  </Paper>
+                ))}
+              </Group>
+            </ScrollArea>
           </Paper>
       )}
     </ScrollArea>

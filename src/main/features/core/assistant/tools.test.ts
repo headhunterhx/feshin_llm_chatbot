@@ -8,6 +8,7 @@ describe('Assistant tool definitions', () => {
             'get_library_overview',
             'search_tracks',
             'search_online_playlist',
+            'search_similar_artists',
             'get_recommendations',
             'get_track_features',
             'play_tracks',
@@ -21,6 +22,9 @@ describe('Assistant tool definitions', () => {
 
         const onlinePlaylist = ALL_TOOLS.find((tool) => tool.name === 'search_online_playlist');
         expect(onlinePlaylist?.parameters).toHaveProperty('properties.searchTerm');
+
+        const similarArtists = ALL_TOOLS.find((tool) => tool.name === 'search_similar_artists');
+        expect(similarArtists?.parameters).toHaveProperty('properties.artist');
 
         const recommendations = ALL_TOOLS.find((tool) => tool.name === 'get_recommendations');
         expect(recommendations?.parameters).toHaveProperty('properties.limit');

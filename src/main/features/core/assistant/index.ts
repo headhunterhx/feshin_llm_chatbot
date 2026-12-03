@@ -13,6 +13,7 @@ import {
     writeAssistantSettings,
 } from './ollama-provider';
 import { fetchOnlinePlaylistReference } from './deezer-playlists';
+import { fetchSimilarArtistNames } from './deezer-artists';
 import { fetchListenBrainzRecommendations } from './listenbrainz';
 import { fetchListenBrainzPlaylistReference } from './listenbrainz-playlists';
 
@@ -119,6 +120,22 @@ ipcMain.handle(
                 : await fetchListenBrainzPlaylistReference(query.trim());
         } catch (error) {
             log.warn('Online playlist lookup failed', { error: String(error), source });
+            throw new Error(error instanceof Error ? error.message : String(error));
+        }
+    },
+);
+
+ipcMain.handle(
+    'assistant-similar-artist-search',
+    async (_event, artist: unknown) => {
+        if (typeof artist !== 'string' || !artist.trim() || artist.trim().length > 100) {
+            throw new Error('A similar-artist search requires an artist name up to 100 characters');
+        }
+
+        try {
+            return await fetchSimilarArtistNames(artist.trim());
+        } catch (error) {
+            log.warn('Similar artist lookup failed', { error: String(error) });
             throw new Error(error instanceof Error ? error.message : String(error));
         }
     },

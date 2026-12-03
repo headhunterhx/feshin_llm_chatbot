@@ -92,6 +92,26 @@ export const SEARCH_ONLINE_PLAYLIST_TOOL: AssistantToolDefinition = {
     type: 'function',
 };
 
+export const SEARCH_SIMILAR_ARTISTS_TOOL: AssistantToolDefinition = {
+    description: 'Find artists similar to a seed artist through Deezer and return matching tracks from the connected library.',
+    name: 'search_similar_artists',
+    parameters: {
+        type: 'object',
+        properties: {
+            artist: {
+                type: 'string',
+                description: 'The exact seed artist name',
+            },
+            limit: {
+                type: 'number',
+                description: 'Maximum number of matching library tracks to return, up to 50',
+            },
+        },
+        required: ['artist'],
+    },
+    type: 'function',
+};
+
 export const GET_RECOMMENDATIONS_TOOL: AssistantToolDefinition = {
     description: 'Get personalized recommendations from the configured ListenBrainz profile, returning only tracks found in the connected library.',
     name: 'get_recommendations',
@@ -151,6 +171,7 @@ export const ALL_TOOLS = [
     GET_LIBRARY_OVERVIEW_TOOL,
     SEARCH_TRACKS_TOOL,
     SEARCH_ONLINE_PLAYLIST_TOOL,
+    SEARCH_SIMILAR_ARTISTS_TOOL,
     GET_RECOMMENDATIONS_TOOL,
     GET_TRACK_FEATURES_TOOL,
     PLAY_TRACKS_TOOL,

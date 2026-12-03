@@ -55,4 +55,9 @@ export class AssistantAPI {
         if (!window.api?.assistant) throw new Error('Assistant IPC is unavailable');
         return window.api.assistant.searchOnlinePlaylist(query, source);
     }
+
+    async searchSimilarArtists(artist: string): Promise<string[]> {
+        if (!window.api?.assistant) throw new Error('Assistant IPC is unavailable');
+        return window.api.assistant.searchSimilarArtists(artist);
+    }
 }

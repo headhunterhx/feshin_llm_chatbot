@@ -47,6 +47,10 @@ const searchOnlinePlaylist = (
     return ipcRenderer.invoke('assistant-online-playlist-search', query, source);
 };
 
+const searchSimilarArtists = (artist: string): Promise<string[]> => {
+    return ipcRenderer.invoke('assistant-similar-artist-search', artist);
+};
+
 export const assistant = {
     chat,
     getListenBrainzRecommendations,
@@ -54,6 +58,7 @@ export const assistant = {
     getStatus,
     getTools,
     searchOnlinePlaylist,
+    searchSimilarArtists,
     setSettings,
 };
 

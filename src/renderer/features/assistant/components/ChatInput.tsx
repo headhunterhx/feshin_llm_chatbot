@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 
-import { Button, Flex, TextInput } from '@mantine/core';
+import { Button, Flex, Textarea } from '@mantine/core';
 
 import { Icon } from '/@/shared/components/icon/icon';
 import { useAssistantStore } from '../store';
@@ -11,7 +11,7 @@ interface ChatInputProps {
 }
 
 export const ChatInput: React.FC<ChatInputProps> = ({ onSubmit, isLoading }) => {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const { input, setInput } = useAssistantStore();
 
   useEffect(() => {
@@ -30,9 +30,18 @@ export const ChatInput: React.FC<ChatInputProps> = ({ onSubmit, isLoading }) => 
 
   return (
     <Flex component="form" onSubmit={handleSubmit} gap="sm" align="end">
-      <TextInput
+      <Textarea
+        autosize
+        maxRows={6}
+        minRows={1}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            e.currentTarget.form?.requestSubmit();
+          }
+        }}
         ref={inputRef}
-        placeholder="Ask for music..."
+        placeholder="Ask for music... (Shift+Enter for a new line)"
         value={input}
         onChange={(e) => setInput(e.target.value)}
         disabled={isLoading}
