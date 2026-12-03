@@ -14,6 +14,7 @@ import {
 } from './ollama-provider';
 import { fetchOnlinePlaylistReference } from './deezer-playlists';
 import { fetchListenBrainzRecommendations } from './listenbrainz';
+import { fetchListenBrainzPlaylistReference } from './listenbrainz-playlists';
 
 import { ALL_TOOLS } from './tools';
 import './tools';
@@ -103,15 +104,21 @@ ipcMain.handle(
 
 ipcMain.handle(
     'assistant-online-playlist-search',
-    async (_event, query: unknown) => {
+    async (_event, query: unknown, source: unknown) => {
         if (typeof query !== 'string' || !query.trim() || query.trim().length > 160) {
             throw new Error('A playlist search query between 1 and 160 characters is required');
         }
 
+        if (source !== 'deezer' && source !== 'listenbrainz') {
+            throw new Error('An enabled playlist source is required');
+        }
+
         try {
-            return await fetchOnlinePlaylistReference(query.trim());
+            return source === 'deezer'
+                ? await fetchOnlinePlaylistReference(query.trim())
+                : await fetchListenBrainzPlaylistReference(query.trim());
         } catch (error) {
-            log.warn('Online playlist lookup failed', { error: String(error) });
+            log.warn('Online playlist lookup failed', { error: String(error), source });
             throw new Error(error instanceof Error ? error.message : String(error));
         }
     },

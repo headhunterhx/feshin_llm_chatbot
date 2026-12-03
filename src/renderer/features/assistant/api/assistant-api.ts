@@ -5,6 +5,7 @@ import type {
     AssistantToolDefinition,
     ListenBrainzRecommendation,
     OnlinePlaylistReference,
+    OnlinePlaylistSource,
 } from '/@/shared/types/assistant';
 
 export class AssistantAPI {
@@ -47,8 +48,11 @@ export class AssistantAPI {
         return window.api.assistant.getListenBrainzRecommendations(username, limit);
     }
 
-    async searchOnlinePlaylist(query: string): Promise<OnlinePlaylistReference | null> {
+    async searchOnlinePlaylist(
+        query: string,
+        source: OnlinePlaylistSource,
+    ): Promise<OnlinePlaylistReference | null> {
         if (!window.api?.assistant) throw new Error('Assistant IPC is unavailable');
-        return window.api.assistant.searchOnlinePlaylist(query);
+        return window.api.assistant.searchOnlinePlaylist(query, source);
     }
 }

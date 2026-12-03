@@ -8,6 +8,7 @@ import type {
     AssistantToolDefinition,
     ListenBrainzRecommendation,
     OnlinePlaylistReference,
+    OnlinePlaylistSource,
 } from '/@/shared/types/assistant';
 
 const getStatus = (): Promise<AssistantStatus> => {
@@ -39,8 +40,11 @@ const getListenBrainzRecommendations = (
     return ipcRenderer.invoke('assistant-listenbrainz-recommendations', username, limit);
 };
 
-const searchOnlinePlaylist = (query: string): Promise<OnlinePlaylistReference | null> => {
-    return ipcRenderer.invoke('assistant-online-playlist-search', query);
+const searchOnlinePlaylist = (
+    query: string,
+    source: OnlinePlaylistSource,
+): Promise<OnlinePlaylistReference | null> => {
+    return ipcRenderer.invoke('assistant-online-playlist-search', query, source);
 };
 
 export const assistant = {

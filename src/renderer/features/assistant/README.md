@@ -37,7 +37,7 @@ This feature implements an AI-powered music assistant that helps users find and 
 The assistant can be accessed through the `/assistant` route. Users can:
 1. Ask for library overview
 2. Search tracks by various criteria
-3. Use public Deezer playlists as references and draft results from matching library tracks
+3. Use public Deezer playlists as references for playlist, mood, and genre requests, falling back to ListenBrainz when no library tracks match
 4. Get personalized recommendations from a configured ListenBrainz profile
 5. Play tracks directly from results
 6. Save playlists from search results

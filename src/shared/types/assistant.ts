@@ -21,10 +21,14 @@ export interface ListenBrainzRecommendation {
 export interface OnlinePlaylistTrack {
     alternateTitles: string[];
     artist: string;
+    recordingMbid?: string;
     title: string;
 }
 
+export type OnlinePlaylistSource = 'deezer' | 'listenbrainz';
+
 export interface OnlinePlaylistReference {
+    source: OnlinePlaylistSource;
     title: string;
     trackCount: number;
     tracks: OnlinePlaylistTrack[];

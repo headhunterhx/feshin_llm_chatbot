@@ -1,9 +1,21 @@
 import type { Song } from '/@/shared/types/domain-types';
 
 export const matchesTrackReference = (
-    song: Pick<Song, 'artistName' | 'name'>,
-    reference: { alternateTitles?: string[]; artist: string; title: string },
+    song: Pick<Song, 'artistName' | 'name'> & Partial<Pick<Song, 'mbzRecordingId'>>,
+    reference: {
+        alternateTitles?: string[];
+        artist: string;
+        recordingMbid?: string;
+        title: string;
+    },
 ): boolean => {
+    if (
+        reference.recordingMbid &&
+        song.mbzRecordingId?.toLowerCase() === reference.recordingMbid.toLowerCase()
+    ) {
+        return true;
+    }
+
     const normalize = (value: string) =>
         value
             .normalize('NFKD')

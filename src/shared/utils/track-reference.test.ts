@@ -24,4 +24,21 @@ describe('track reference matching', () => {
             ),
         ).toBe(false);
     });
+
+    it('matches a recording MBID even when title and artist metadata differ', () => {
+        expect(
+            matchesTrackReference(
+                {
+                    artistName: 'Different Artist',
+                    mbzRecordingId: 'e97f805a-ab48-4c52-855e-07049142113d',
+                    name: 'Different Title',
+                },
+                {
+                    artist: 'Nicholas Britell',
+                    recordingMbid: 'E97F805A-AB48-4C52-855E-07049142113D',
+                    title: 'Succession',
+                },
+            ),
+        ).toBe(true);
+    });
 });

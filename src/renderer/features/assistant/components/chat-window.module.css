@@ -1,0 +1,59 @@
+.layout {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr) 17rem;
+    height: 100%;
+    margin: 0 auto;
+    max-width: 90rem;
+    min-height: 0;
+    padding: 1rem;
+}
+
+.chat {
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.prompt-panel {
+    border-left: 1px solid var(--theme-colors-border);
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+.prompt-list {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.prompt-button {
+    height: auto;
+    min-height: 3rem;
+    white-space: normal;
+}
+
+@media (max-width: 56rem) {
+    .layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+    }
+
+    .prompt-panel {
+        border-left: 0;
+        border-top: 1px solid var(--theme-colors-border);
+        max-height: 12rem;
+        padding: 0.75rem 0 0;
+    }
+
+    .prompt-list {
+        display: flex;
+        overflow-x: auto;
+        padding-bottom: 0.25rem;
+    }
+
+    .prompt-button {
+        flex: 0 0 14rem;
+    }
+}

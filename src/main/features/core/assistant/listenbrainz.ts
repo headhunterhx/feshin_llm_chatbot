@@ -14,7 +14,7 @@ let requestQueue: Promise<void> = Promise.resolve();
 const wait = (milliseconds: number) =>
     new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-const listenBrainzFetch = async (url: string, init?: RequestInit): Promise<Response> => {
+export const listenBrainzFetch = async (url: string, init?: RequestInit): Promise<Response> => {
     const previousRequest = requestQueue;
     let releaseRequest: () => void = () => undefined;
     requestQueue = new Promise<void>((resolve) => {

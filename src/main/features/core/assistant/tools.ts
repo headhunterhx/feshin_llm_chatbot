@@ -77,7 +77,7 @@ export const SEARCH_TRACKS_TOOL: AssistantToolDefinition = {
 };
 
 export const SEARCH_ONLINE_PLAYLIST_TOOL: AssistantToolDefinition = {
-    description: 'Find a relevant public Deezer playlist as a reference and return only tracks that also exist in the connected library.',
+    description: 'Search public Deezer playlists, then fall back to ListenBrainz playlists when no library tracks match.',
     name: 'search_online_playlist',
     parameters: {
         type: 'object',

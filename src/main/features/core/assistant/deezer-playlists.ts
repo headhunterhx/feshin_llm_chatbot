@@ -40,6 +40,7 @@ export const fetchOnlinePlaylistReference = async (
     );
 
     return {
+        source: 'deezer',
         title: playlist.title,
         trackCount: playlist.trackCount,
         tracks,

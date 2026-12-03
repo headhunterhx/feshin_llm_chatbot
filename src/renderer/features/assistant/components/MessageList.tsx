@@ -81,6 +81,7 @@ export const MessageList: React.FC<MessageListProps> = ({ messages }) => {
       aria-label="Conversation messages"
       style={{
         flex: 1,
+        height: 'auto',
         minHeight: 0,
         padding: '1rem',
       }}

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
-import { Alert, Box, Container, LoadingOverlay, Text } from '@mantine/core';
+import { Alert, Box, LoadingOverlay, Text } from '@mantine/core';
 
 import { ChatWindow } from '../components/ChatWindow';
 import { useAssistantStore } from '../store';
@@ -9,7 +9,11 @@ import { api } from '/@/renderer/api';
 import { useCurrentServer, usePlayerActions } from '/@/renderer/store';
 import { logger } from '/@/renderer/utils/logger';
 import { ConfirmModal, closeAllModals, openModal } from '/@/shared/components/modal/modal';
-import type { AssistantChatMessage } from '/@/shared/types/assistant';
+import type {
+  AssistantChatMessage,
+  OnlinePlaylistReference,
+  OnlinePlaylistSource,
+} from '/@/shared/types/assistant';
 import type {
   AlbumArtist,
   Genre,
@@ -32,6 +36,11 @@ import {
 import { matchesListenBrainzRecommendation } from '/@/shared/utils/listenbrainz-recommendations';
 import { matchesTrackReference } from '/@/shared/utils/track-reference';
 import { useListenBrainzUsername } from '/@/renderer/store/settings.store';
+import {
+  getDirectArtistRequest,
+  getPlaylistReferenceSearchTerm,
+  isStyleBasedMusicRequest,
+} from './query-parser';
 
 const isHighEnergyTrack = (track: Song): boolean => {
   const highEnergyStyle = /\b(?:dance|edm|hard rock|heavy metal|punk|hardcore|techno|trance|house)\b/i;
@@ -134,23 +143,11 @@ export const AssistantRoute: React.FC = () => {
         ? Math.max(1, Math.min(50, Number(explicitPlaylistSize[1])))
         : 50
       : undefined;
-    const directArtistCandidate = (
-      message.match(/\b(?:songs?|tracks?)\s+(?:by|from)\s+(.+?)\s*$/i)?.[1] ??
-      message.match(
-        /\b(?:play|listen to|put on)\s+(?:(?:please|me|some|the|a)\s+)*(.+?)(?:\s+(?:songs?|tracks?))?(?:\s+please)?[.!?]*$/i,
-      )?.[1]
-    )?.replace(/[.!?,;]+$/, '').trim();
-    const directArtistRequest =
-      directArtistCandidate &&
-      !/\b(?:acoustic|ambient|blues|calm|chill|classical|country|dance|disco|downtempo|electronic|folk|focus|funk|guitar|hip[ -]?hop|indie|instrumental|jazz|late[ -]?night|mellow|metal|mix|music|piano|playlist|pop|punk|reggae|relax(?:ed)?|rock|sleep|soft|something|soul|slow|study|techno|tracks?|upbeat|workout)\b/i.test(
-        directArtistCandidate,
-      )
-        ? directArtistCandidate
-        : undefined;
+    const directArtistRequest = getDirectArtistRequest(message);
     const fallbackSearchTerm = directArtistRequest || (
       /\b(?:soundtrack|score)\b/i.test(message)
         ? message
-            .replace(/\b(?:play|please|me|the|a|an|soundtrack|score)\b/gi, ' ')
+            .replace(/\b(?:play|please|me|some|the|a|an|soundtrack|score|ost)\b/gi, ' ')
             .replace(/\s+/g, ' ')
             .trim()
         : ''
@@ -165,8 +162,10 @@ export const AssistantRoute: React.FC = () => {
       /\b(?:recommend(?:ations?)?|personalized|listenbrainz|listening (?:history|profile)|my taste|based on my listening history)\b/i.test(
         recommendationRequestText,
       );
+    const hasStyleBasedMusicIntent = isStyleBasedMusicRequest(recommendationRequestText);
     const hasPlaylistReferenceIntent =
-      /\b(?:playlist|mix|list|soundtrack|score)\b/i.test(recommendationRequestText);
+      /\b(?:playlist|mix|list|soundtrack|score)\b/i.test(recommendationRequestText) ||
+      hasStyleBasedMusicIntent;
     const hasSimilarMusicIntent =
       /\b(?:similar to|in the style of|inspired by|based on|like)\b/i.test(recommendationRequestText) &&
       /\b(?:music|songs?|tracks?|playlist|mix|play|artist|album|soundtrack|something)\b/i.test(
@@ -176,13 +175,12 @@ export const AssistantRoute: React.FC = () => {
       !wantsOnlineRecommendations &&
       (hasPlaylistReferenceIntent || hasSimilarMusicIntent);
     const wantsLowEnergyPlaylist =
-      /\b(?:chill|late[ -]?night|night|relax(?:ed)?|calm|mellow|ambient|downtempo|soft|slow)\b/i.test(
+      /\b(?:chill|late[ -]?night|night(?:[ -]?time)?|evening|bedtime|relax(?:ed)?|calm|mellow|ambient|downtempo|soft|slow)\b/i.test(
         recommendationRequestText,
       );
-    const fallbackOnlinePlaylistSearchTerm = recommendationRequestText
-      .replace(/\b(?:play|please|me|make|create|build|find|search|yes|yeah|sure|okay|ok|a|an|the|some|playlist|mix|with)\b/gi, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const fallbackOnlinePlaylistSearchTerm = getPlaylistReferenceSearchTerm(
+      recommendationRequestText,
+    );
     const hasMusicSearchIntent =
       /\b(?:playlist|mix|list|songs?|tracks?|music|play|soundtrack|score|album|recommend(?:ations?)?|similar|in the style of|inspired by|based on|something\s+like|guitars?|acoustic|instrumental|chill|ambient|relax|late[ -]?night)\b/i.test(
         message,
@@ -206,7 +204,7 @@ export const AssistantRoute: React.FC = () => {
             'For a specific song, album, or soundtrack, set searchTerm to its concise name. ' +
             'For album and soundtrack requests, include the tracks from matching albums. ' +
             'For playlist, mix, music-list, soundtrack, or album requests, return up to 50 tracks unless the user requests a different count. ' +
-            'For playlist, mix, soundtrack, or similar-to requests, call search_online_playlist with a concise query. It finds a public Deezer playlist as a reference and returns only matching tracks from the connected library. ' +
+            'Treat casual requests like "something for a nighttime chill list" as playlist requests. For playlist, mix, soundtrack, similar-to, or mood/genre-based music requests, call search_online_playlist with only the concise mood, genre, or artist keywords. It searches public Deezer playlists, then ListenBrainz playlists if Deezer has no matching library tracks, and returns only tracks from the connected library. ' +
             'For chill or late-night requests, prefer low-energy acoustic, ambient, downtempo, or mellow tracks. Never fill a mood playlist with random tracks, dance, or hard rock just to reach the requested count. ' +
             'Use search_tracks to supplement only when its filters match the user request. ' +
             'For recommendations based on the user\'s listening profile, call get_recommendations. ListenBrainz recommendations are profile-based, not seed-based, and only matching library tracks are returned. ' +
@@ -312,7 +310,13 @@ export const AssistantRoute: React.FC = () => {
           !searchedTracks &&
           (!toolCalls.length || step === 3) &&
           !injectingOnlinePlaylist &&
-          !(shouldSearchOnlinePlaylist && searchedOnlinePlaylist && onlinePlaylistTracks.length > 0);
+          !(
+            shouldSearchOnlinePlaylist &&
+            searchedOnlinePlaylist &&
+            onlinePlaylistTracks.length > 0 &&
+            !wantsAlbumTracks
+          ) &&
+          !(hasStyleBasedMusicIntent && searchedOnlinePlaylist);
         if (shouldInjectFallbackSearch) {
           toolCalls.push({
             function: {
@@ -616,83 +620,119 @@ export const AssistantRoute: React.FC = () => {
 
           if (call.function.name === 'search_online_playlist') {
             searchedOnlinePlaylist = true;
-            const searchTerm = (
+            const requestedSearchTerm =
               typeof args.searchTerm === 'string' && args.searchTerm.trim()
                 ? args.searchTerm.trim()
-                : fallbackOnlinePlaylistSearchTerm
+                : '';
+            const searchTerm = (
+              getPlaylistReferenceSearchTerm(requestedSearchTerm) ||
+              fallbackOnlinePlaylistSearchTerm ||
+              recommendationRequestText.trim()
             ).slice(0, 160);
             const playlistLimit = desiredPlaylistSize ?? 50;
-            const matchedTracks = new Map<string, Song>();
             onlinePlaylistTracks = [];
 
             if (!shouldSearchOnlinePlaylist || !searchTerm) {
               onlinePlaylistMessage = 'I could not determine a suitable online playlist search.';
               output = JSON.stringify({ error: onlinePlaylistMessage });
             } else {
-              try {
-                const reference = await assistantAPI.searchOnlinePlaylist(searchTerm);
-                if (!reference) {
-                  onlinePlaylistMessage =
-                    'I could not find a relevant public Deezer playlist. I will rely on your connected library instead.';
-                  output = JSON.stringify({ error: onlinePlaylistMessage });
-                } else {
-                  const tracksToMatch = reference.tracks.slice(
-                    0,
-                    Math.min(100, Math.max(10, playlistLimit * 2)),
-                  );
-                  for (let index = 0; index < tracksToMatch.length; index += 5) {
-                    const batch = tracksToMatch.slice(index, index + 5);
-                    const batchMatches = await Promise.all(
-                      batch.map(async (referenceTrack) => {
-                        const searchResults = await api.controller.search({
-                          apiClientProps: { serverId: server.id },
-                          query: {
-                            albumArtistLimit: 0,
-                            albumArtistStartIndex: 0,
-                            albumLimit: 0,
-                            albumStartIndex: 0,
-                            query: `${referenceTrack.title} ${referenceTrack.artist}`,
-                            songLimit: 10,
-                            songStartIndex: 0,
-                          },
-                        });
-                        return searchResults.songs.find((song) =>
-                          matchesTrackReference(song, referenceTrack),
-                        );
-                      }),
-                    );
+              const playlistSources: OnlinePlaylistSource[] = ['deezer', 'listenbrainz'];
+              const references: OnlinePlaylistReference[] = [];
+              const failedSources: OnlinePlaylistSource[] = [];
+              const searchedSources: OnlinePlaylistSource[] = [];
+              let matchedReference: OnlinePlaylistReference | undefined;
 
-                    for (const track of batchMatches) {
-                      if (track) matchedTracks.set(track.id, track);
-                    }
-                    if (matchedTracks.size >= playlistLimit) break;
-                  }
-
-                  onlinePlaylistTracks = [...matchedTracks.values()]
-                    .filter((track) => !wantsLowEnergyPlaylist || !isHighEnergyTrack(track))
-                    .slice(0, playlistLimit);
-                  onlinePlaylistMessage =
-                    `I used the public Deezer playlist "${reference.title}" as a reference and matched ${onlinePlaylistTracks.length} tracks from your library. Source: ${reference.url}.`;
-                  output = JSON.stringify({
-                    matchingTracks: onlinePlaylistTracks.map((track) => ({
-                      artist: track.artistName,
-                      id: track.id,
-                      title: track.name,
-                    })),
-                    playlistTitle: reference.title,
-                    playlistUrl: reference.url,
-                    referenceTrackCount: reference.trackCount,
-                  });
+              for (const source of playlistSources) {
+                searchedSources.push(source);
+                let reference: OnlinePlaylistReference | null;
+                try {
+                  reference = await assistantAPI.searchOnlinePlaylist(searchTerm, source);
+                } catch (error) {
+                  logger.warn('Online playlist source lookup failed', { error, source });
+                  failedSources.push(source);
+                  continue;
                 }
-              } catch (error) {
-                logger.warn('Online playlist lookup failed', { error });
-                onlinePlaylistTracks = [...matchedTracks.values()]
+
+                if (!reference) continue;
+                references.push(reference);
+
+                const matchedTracks = new Map<string, Song>();
+                const tracksToMatch = reference.tracks.slice(
+                  0,
+                  Math.min(100, Math.max(10, playlistLimit * 2)),
+                );
+                for (let index = 0; index < tracksToMatch.length; index += 5) {
+                  const batch = tracksToMatch.slice(index, index + 5);
+                  const batchMatches = await Promise.all(
+                    batch.map(async (referenceTrack) => {
+                      const searchResults = await api.controller.search({
+                        apiClientProps: { serverId: server.id },
+                        query: {
+                          albumArtistLimit: 0,
+                          albumArtistStartIndex: 0,
+                          albumLimit: 0,
+                          albumStartIndex: 0,
+                          query: `${referenceTrack.title} ${referenceTrack.artist}`,
+                          songLimit: 10,
+                          songStartIndex: 0,
+                        },
+                      });
+                      return searchResults.songs.find((song) =>
+                        matchesTrackReference(song, referenceTrack),
+                      );
+                    }),
+                  );
+
+                  for (const track of batchMatches) {
+                    if (track) matchedTracks.set(track.id, track);
+                  }
+                  if (matchedTracks.size >= playlistLimit) break;
+                }
+
+                const localMatches = [...matchedTracks.values()]
                   .filter((track) => !wantsLowEnergyPlaylist || !isHighEnergyTrack(track))
                   .slice(0, playlistLimit);
-                onlinePlaylistMessage =
-                  'I could not retrieve an online playlist reference. I will rely on your connected library instead.';
-                output = JSON.stringify({ error: onlinePlaylistMessage });
+                if (localMatches.length > 0) {
+                  onlinePlaylistTracks = localMatches;
+                  matchedReference = reference;
+                  break;
+                }
               }
+
+              const searchedSourceLabels = [...new Set(searchedSources)]
+                .map((source) => source === 'deezer' ? 'Deezer' : 'ListenBrainz');
+              const failedSourceLabels = [...new Set(failedSources)]
+                .map((source) => source === 'deezer' ? 'Deezer' : 'ListenBrainz');
+              if (matchedReference) {
+                const sourceLabel = matchedReference.source === 'deezer' ? 'Deezer' : 'ListenBrainz';
+                onlinePlaylistMessage =
+                  `I used the public ${sourceLabel} playlist "${matchedReference.title}" as a reference and matched ${onlinePlaylistTracks.length} tracks from your library. Source: ${matchedReference.url}.`;
+                if (failedSourceLabels.length > 0) {
+                  onlinePlaylistMessage += ` ${failedSourceLabels.join(' and ')} could not be searched.`;
+                }
+              } else if (references.length > 0) {
+                onlinePlaylistMessage =
+                  `I checked public playlists on ${searchedSourceLabels.join(' and ')} but found no tracks from your library.`;
+                if (failedSourceLabels.length > 0) {
+                  onlinePlaylistMessage += ` ${failedSourceLabels.join(' and ')} could not be searched.`;
+                }
+              } else if (failedSourceLabels.length > 0) {
+                onlinePlaylistMessage =
+                  `I could not search public playlists on ${failedSourceLabels.join(' and ')}. Check your connection and try again.`;
+              } else {
+                onlinePlaylistMessage =
+                  'I could not find a relevant public playlist on Deezer or ListenBrainz. I will rely on your connected library instead.';
+              }
+              output = JSON.stringify({
+                matchingTracks: onlinePlaylistTracks.map((track) => ({
+                  artist: track.artistName,
+                  id: track.id,
+                  title: track.name,
+                })),
+                playlistTitle: matchedReference?.title,
+                playlistUrl: matchedReference?.url,
+                searchedSources,
+              });
             }
 
             updateSearchResults(playlistLimit);
@@ -909,9 +949,9 @@ export const AssistantRoute: React.FC = () => {
         </Alert>
       )}
 
-      <Container size="md" style={{ height: '100%' }}>
+      <Box style={{ height: '100%' }}>
         <ChatWindow onSubmit={handleSubmit} />
-      </Container>
+      </Box>
     </Box>
   );
 };

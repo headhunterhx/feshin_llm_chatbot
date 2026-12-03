@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useRef, useEffect } from 'react';
 
 import { Button, Flex, TextInput } from '@mantine/core';
 
@@ -11,7 +11,6 @@ interface ChatInputProps {
 }
 
 export const ChatInput: React.FC<ChatInputProps> = ({ onSubmit, isLoading }) => {
-  const [inputValue, setInputValue] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const { input, setInput } = useAssistantStore();
 
@@ -23,9 +22,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({ onSubmit, isLoading }) => 
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (inputValue.trim() && !isLoading) {
-      onSubmit(inputValue);
-      setInputValue('');
+    if (input.trim() && !isLoading) {
+      onSubmit(input);
       setInput('');
     }
   };
@@ -35,17 +33,14 @@ export const ChatInput: React.FC<ChatInputProps> = ({ onSubmit, isLoading }) => 
       <TextInput
         ref={inputRef}
         placeholder="Ask for music..."
-        value={inputValue}
-        onChange={(e) => {
-          setInputValue(e.target.value);
-          setInput(e.target.value);
-        }}
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
         disabled={isLoading}
         style={{ flex: 1 }}
       />
       <Button
         type="submit"
-        disabled={!inputValue.trim() || isLoading}
+        disabled={!input.trim() || isLoading}
         variant="gradient"
         gradient={{ from: 'blue', to: 'cyan' }}
       >
