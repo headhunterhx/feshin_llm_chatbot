@@ -42,12 +42,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({ onSubmit, isLoading }) => 
         }}
         disabled={isLoading}
         style={{ flex: 1 }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            handleSubmit(e as any);
-          }
-        }}
       />
       <Button
         type="submit"

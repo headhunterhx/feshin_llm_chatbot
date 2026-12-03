@@ -16,14 +16,14 @@ export const GET_LIBRARY_OVERVIEW_TOOL: AssistantToolDefinition = {
 };
 
 export const SEARCH_TRACKS_TOOL: AssistantToolDefinition = {
-    description: 'Search tracks in the library, including specific song, artist, album, or soundtrack titles, with optional filters.',
+    description: 'Search library tracks by exact artist, song, album, or soundtrack name, with optional filters. For a specific artist, set both searchTerm and artists to that artist.',
     name: 'search_tracks',
     parameters: {
         type: 'object',
         properties: {
             searchTerm: {
                 type: 'string',
-                description: 'A concise name for a specific song, artist, album, or soundtrack. Do not use for mood or instrument requests.',
+                description: 'A concise exact name for a specific song, artist, album, or soundtrack. Do not use for mood or instrument requests.',
             },
             genres: {
                 type: 'array',
@@ -52,7 +52,7 @@ export const SEARCH_TRACKS_TOOL: AssistantToolDefinition = {
             artists: {
                 type: 'array',
                 items: { type: 'string' },
-                description: 'Filter tracks by artist names',
+                description: 'Filter to tracks credited to these exact artist names',
             },
             starredOnly: {
                 type: 'boolean',

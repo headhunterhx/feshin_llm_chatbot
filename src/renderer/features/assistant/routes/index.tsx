@@ -33,6 +33,28 @@ import { matchesListenBrainzRecommendation } from '/@/shared/utils/listenbrainz-
 import { matchesTrackReference } from '/@/shared/utils/track-reference';
 import { useListenBrainzUsername } from '/@/renderer/store/settings.store';
 
+const isHighEnergyTrack = (track: Song): boolean => {
+  const highEnergyStyle = /\b(?:dance|edm|hard rock|heavy metal|punk|hardcore|techno|trance|house)\b/i;
+  const styles = [
+    ...track.genres.map((genre) => genre.name),
+    ...Object.values(track.tags ?? {}).flat(),
+  ];
+  return styles.some((style) => highEnergyStyle.test(style));
+};
+
+const getAssistantErrorMessage = (error: unknown): string => {
+  if (error instanceof Error) return error.message;
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof error.message === 'string'
+  ) {
+    return error.message;
+  }
+  return 'Sorry, I encountered an error while processing your request.';
+};
+
 export const AssistantRoute: React.FC = () => {
   const server = useCurrentServer();
   const listenBrainzUsername = useListenBrainzUsername();
@@ -112,12 +134,27 @@ export const AssistantRoute: React.FC = () => {
         ? Math.max(1, Math.min(50, Number(explicitPlaylistSize[1])))
         : 50
       : undefined;
-    const fallbackSearchTerm = /\b(?:soundtrack|score)\b/i.test(message)
-      ? message
-          .replace(/\b(?:play|please|me|the|a|an|soundtrack|score)\b/gi, ' ')
-          .replace(/\s+/g, ' ')
-          .trim()
-      : '';
+    const directArtistCandidate = (
+      message.match(/\b(?:songs?|tracks?)\s+(?:by|from)\s+(.+?)\s*$/i)?.[1] ??
+      message.match(
+        /\b(?:play|listen to|put on)\s+(?:(?:please|me|some|the|a)\s+)*(.+?)(?:\s+(?:songs?|tracks?))?(?:\s+please)?[.!?]*$/i,
+      )?.[1]
+    )?.replace(/[.!?,;]+$/, '').trim();
+    const directArtistRequest =
+      directArtistCandidate &&
+      !/\b(?:acoustic|ambient|blues|calm|chill|classical|country|dance|disco|downtempo|electronic|folk|focus|funk|guitar|hip[ -]?hop|indie|instrumental|jazz|late[ -]?night|mellow|metal|mix|music|piano|playlist|pop|punk|reggae|relax(?:ed)?|rock|sleep|soft|something|soul|slow|study|techno|tracks?|upbeat|workout)\b/i.test(
+        directArtistCandidate,
+      )
+        ? directArtistCandidate
+        : undefined;
+    const fallbackSearchTerm = directArtistRequest || (
+      /\b(?:soundtrack|score)\b/i.test(message)
+        ? message
+            .replace(/\b(?:play|please|me|the|a|an|soundtrack|score)\b/gi, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+        : ''
+    );
     const wantsAlbumTracks = /\b(?:soundtrack|score|album)\b/i.test(
       playlistRequestText || message,
     );
@@ -138,6 +175,10 @@ export const AssistantRoute: React.FC = () => {
     const shouldSearchOnlinePlaylist =
       !wantsOnlineRecommendations &&
       (hasPlaylistReferenceIntent || hasSimilarMusicIntent);
+    const wantsLowEnergyPlaylist =
+      /\b(?:chill|late[ -]?night|night|relax(?:ed)?|calm|mellow|ambient|downtempo|soft|slow)\b/i.test(
+        recommendationRequestText,
+      );
     const fallbackOnlinePlaylistSearchTerm = recommendationRequestText
       .replace(/\b(?:play|please|me|make|create|build|find|search|yes|yeah|sure|okay|ok|a|an|the|some|playlist|mix|with)\b/gi, ' ')
       .replace(/\s+/g, ' ')
@@ -148,6 +189,7 @@ export const AssistantRoute: React.FC = () => {
       );
     const shouldSearchTracks = hasMusicSearchIntent || isMusicSearchFollowUp;
     addMessage(userMessage);
+    setSearchResults(null);
     setInput('');
 
     try {
@@ -160,11 +202,13 @@ export const AssistantRoute: React.FC = () => {
           content:
             'You can access the user\'s connected music library with the provided tools. ' +
             'For music lists, playlists, mixes, track recommendations, requests about instruments or mood, and requests to play music, you must call search_tracks. ' +
-            'For a specific song, artist, album, or soundtrack, set searchTerm to its concise name. ' +
+            'For a specific artist request, set both searchTerm and artists to the exact artist name, and return no other artists. ' +
+            'For a specific song, album, or soundtrack, set searchTerm to its concise name. ' +
             'For album and soundtrack requests, include the tracks from matching albums. ' +
             'For playlist, mix, music-list, soundtrack, or album requests, return up to 50 tracks unless the user requests a different count. ' +
             'For playlist, mix, soundtrack, or similar-to requests, call search_online_playlist with a concise query. It finds a public Deezer playlist as a reference and returns only matching tracks from the connected library. ' +
-            'Use search_tracks to supplement relevant local tracks when helpful, but do not add unrelated tracks just to reach the requested count. ' +
+            'For chill or late-night requests, prefer low-energy acoustic, ambient, downtempo, or mellow tracks. Never fill a mood playlist with random tracks, dance, or hard rock just to reach the requested count. ' +
+            'Use search_tracks to supplement only when its filters match the user request. ' +
             'For recommendations based on the user\'s listening profile, call get_recommendations. ListenBrainz recommendations are profile-based, not seed-based, and only matching library tracks are returned. ' +
             'When asked to play tracks, call play_tracks with the matching IDs and mode now; the app will ask the user to confirm. ' +
             'Never imply online reference tracks can be played; only matching local tracks are playable. ' +
@@ -196,7 +240,11 @@ export const AssistantRoute: React.FC = () => {
       let receivedFinalResponse = false;
       const updateSearchResults = (limit: number) => {
         const mergedTracks = new Map<string, Song>();
-        for (const track of [...onlinePlaylistTracks, ...localSearchTracks]) {
+        const supplementalTracks =
+          wantsLowEnergyPlaylist && onlinePlaylistTracks.length > 0
+            ? []
+            : localSearchTracks;
+        for (const track of [...onlinePlaylistTracks, ...supplementalTracks]) {
           mergedTracks.set(track.id, track);
         }
         lastTracks = [...mergedTracks.values()].slice(0, limit);
@@ -211,6 +259,9 @@ export const AssistantRoute: React.FC = () => {
         }
         if (recommendationMessage) return recommendationMessage;
         if (!lastTracks?.length) {
+          if (directArtistRequest) {
+            return `I couldn't find tracks by ${directArtistRequest} in your connected library.`;
+          }
           return 'No tracks matched those filters in your connected library. Try broadening your request.';
         }
 
@@ -368,16 +419,20 @@ export const AssistantRoute: React.FC = () => {
                 startIndex: 0,
               },
             });
-            const requestedGenres = Array.isArray(args.genres)
-              ? args.genres.filter((value): value is string => typeof value === 'string')
+            const searchArgs = directArtistRequest ? {} : args;
+            const requestedGenres = Array.isArray(searchArgs.genres)
+              ? searchArgs.genres.filter((value): value is string => typeof value === 'string')
               : [];
-            const requestedArtists = Array.isArray(args.artists)
-              ? args.artists.filter((value): value is string => typeof value === 'string')
-              : [];
+            const requestedArtists = directArtistRequest
+              ? [directArtistRequest]
+              : Array.isArray(searchArgs.artists)
+                ? searchArgs.artists.filter((value): value is string => typeof value === 'string')
+                : [];
             const requestedSearchTerm = (
-              typeof args.searchTerm === 'string' && args.searchTerm.trim()
-                ? args.searchTerm.trim()
-                : fallbackSearchTerm
+              directArtistRequest ||
+              (typeof searchArgs.searchTerm === 'string' && searchArgs.searchTerm.trim()
+                ? searchArgs.searchTerm.trim()
+                : fallbackSearchTerm)
             )
               .replace(/\b(?:soundtrack|score)\b/gi, ' ')
               .replace(/\s+/g, ' ')
@@ -388,14 +443,14 @@ export const AssistantRoute: React.FC = () => {
               .map((genre) => genre.id);
             genreFilterUnavailable = requestedGenres.length > 0 && genreIds.length === 0;
             const limit = desiredPlaylistSize ?? (
-              typeof args.limit === 'number'
-                ? Math.max(1, Math.min(50, Math.floor(args.limit)))
+              typeof searchArgs.limit === 'number'
+                ? Math.max(1, Math.min(50, Math.floor(searchArgs.limit)))
                 : 50
             );
-            const yearRange = Array.isArray(args.yearRange) ? args.yearRange : undefined;
-            const bpmRange = Array.isArray(args.bpmRange) ? args.bpmRange : undefined;
+            const yearRange = Array.isArray(searchArgs.yearRange) ? searchArgs.yearRange : undefined;
+            const bpmRange = Array.isArray(searchArgs.bpmRange) ? searchArgs.bpmRange : undefined;
             const query: SongListQuery = {
-              favorite: args.starredOnly === true ? true : undefined,
+              favorite: searchArgs.starredOnly === true ? true : undefined,
               genreIds: genreIds.length > 0 ? genreIds : undefined,
               limit: bpmRange ? 500 : limit,
               maxYear:
@@ -412,7 +467,36 @@ export const AssistantRoute: React.FC = () => {
               startIndex: 0,
             };
             let tracks: Song[];
-            if (requestedSearchTerm) {
+            if (directArtistRequest) {
+              const artists = await api.controller.getArtistList({
+                apiClientProps: { serverId: server.id },
+                query: {
+                  limit: 100,
+                  searchTerm: directArtistRequest,
+                  sortBy: AlbumArtistListSort.NAME,
+                  sortOrder: SortOrder.ASC,
+                  startIndex: 0,
+                },
+              });
+              const artist = artists.items.find(
+                (item) => item.name.toLowerCase() === directArtistRequest.toLowerCase(),
+              );
+              if (!artist) {
+                tracks = [];
+              } else {
+                const artistSongs = await api.controller.getSongList({
+                  apiClientProps: { serverId: server.id },
+                  query: {
+                    artistIds: [artist.id],
+                    limit,
+                    sortBy: SongListSort.RANDOM,
+                    sortOrder: SortOrder.ASC,
+                    startIndex: 0,
+                  },
+                });
+                tracks = artistSongs.items as Song[];
+              }
+            } else if (requestedSearchTerm) {
               const searchResults = await api.controller.search({
                 apiClientProps: { serverId: server.id },
                 query: {
@@ -442,7 +526,7 @@ export const AssistantRoute: React.FC = () => {
                 tracksById.set(track.id, track);
               }
               tracks = [...tracksById.values()];
-              if (genreIds.length > 0) {
+              if (!directArtistRequest && genreIds.length > 0) {
                 tracks = tracks.filter((track) =>
                   track.genres.some((genre) => genreIds.includes(genre.id)),
                 );
@@ -471,7 +555,7 @@ export const AssistantRoute: React.FC = () => {
             }
             const libraryTrackIds = new Set(tracks.map((track) => track.id));
             tracks = tracks.filter((track) => libraryTrackIds.has(track.id));
-            if (requestedArtists.length > 0) {
+            if (requestedArtists.length > 0 && !directArtistRequest) {
               tracks = tracks.filter((track) =>
                 requestedArtists.some((artist) =>
                   track.artistName.toLowerCase().includes(artist.toLowerCase()),
@@ -485,36 +569,48 @@ export const AssistantRoute: React.FC = () => {
                   tracks.length > 0 && tracks.every((track) => track.bpm === null);
               }
             }
-            if (typeof args.minPlays === 'number') {
-              const minPlays = args.minPlays;
+            if (typeof searchArgs.minPlays === 'number') {
+              const minPlays = searchArgs.minPlays;
               tracks = tracks.filter((track) => track.playCount >= minPlays);
             }
-            if (typeof args.maxPlays === 'number') {
-              const maxPlays = args.maxPlays;
+            if (typeof searchArgs.maxPlays === 'number') {
+              const maxPlays = searchArgs.maxPlays;
               tracks = tracks.filter((track) => track.playCount <= maxPlays);
             }
-            const requestedTags = Array.isArray(args.tags)
-              ? args.tags.filter((tag): tag is string => typeof tag === 'string')
+            const requestedTags = Array.isArray(searchArgs.tags)
+              ? searchArgs.tags.filter((tag): tag is string => typeof tag === 'string')
               : [];
             if (requestedTags.length > 0) {
+              const hadTracksBeforeTagFilter = tracks.length > 0;
               const tagResult = await filterTracksByTags(server.id, tracks, requestedTags);
-              if (tagResult.tracks.length === 0 && tracks.length > 0) {
-                tagFilterUnmatched = true;
+              if (!tagResult.metadataAvailable) {
+                tagMetadataUnavailable = tracks.length > 0;
+                if (wantsLowEnergyPlaylist) tracks = [];
               } else {
                 tracks = tagResult.tracks;
-                tagMetadataUnavailable = tracks.length > 0 && !tagResult.metadataAvailable;
+                tagFilterUnmatched = tracks.length === 0 && hadTracksBeforeTagFilter;
               }
+            }
+            const hasRelevantLocalFilters =
+              Boolean(requestedSearchTerm) ||
+              requestedGenres.length > 0 ||
+              requestedArtists.length > 0 ||
+              requestedTags.length > 0;
+            if (wantsLowEnergyPlaylist && !hasRelevantLocalFilters) {
+              tracks = [];
+            }
+            if (wantsLowEnergyPlaylist && genreFilterUnavailable && !requestedSearchTerm) {
+              tracks = [];
+            }
+            if (wantsLowEnergyPlaylist) {
+              tracks = tracks.filter((track) => !isHighEnergyTrack(track));
             }
             localSearchTracks = tracks.slice(0, limit);
             updateSearchResults(limit);
             output = JSON.stringify((lastTracks ?? []).map((track) => ({
-              album: track.album,
               artist: track.artistName,
-              duration: track.duration,
               id: track.id,
               title: track.name,
-              year: track.year,
-              bpm: track.bpm,
             })));
           }
 
@@ -572,12 +668,13 @@ export const AssistantRoute: React.FC = () => {
                     if (matchedTracks.size >= playlistLimit) break;
                   }
 
-                  onlinePlaylistTracks = [...matchedTracks.values()].slice(0, playlistLimit);
+                  onlinePlaylistTracks = [...matchedTracks.values()]
+                    .filter((track) => !wantsLowEnergyPlaylist || !isHighEnergyTrack(track))
+                    .slice(0, playlistLimit);
                   onlinePlaylistMessage =
                     `I used the public Deezer playlist "${reference.title}" as a reference and matched ${onlinePlaylistTracks.length} tracks from your library. Source: ${reference.url}.`;
                   output = JSON.stringify({
                     matchingTracks: onlinePlaylistTracks.map((track) => ({
-                      album: track.album,
                       artist: track.artistName,
                       id: track.id,
                       title: track.name,
@@ -589,7 +686,9 @@ export const AssistantRoute: React.FC = () => {
                 }
               } catch (error) {
                 logger.warn('Online playlist lookup failed', { error });
-                onlinePlaylistTracks = [...matchedTracks.values()].slice(0, playlistLimit);
+                onlinePlaylistTracks = [...matchedTracks.values()]
+                  .filter((track) => !wantsLowEnergyPlaylist || !isHighEnergyTrack(track))
+                  .slice(0, playlistLimit);
                 onlinePlaylistMessage =
                   'I could not retrieve an online playlist reference. I will rely on your connected library instead.';
                 output = JSON.stringify({ error: onlinePlaylistMessage });
@@ -695,13 +794,9 @@ export const AssistantRoute: React.FC = () => {
                   recommendationMessage =
                     `I found ${recommendedTracks.length} personalized ListenBrainz recommendations in your connected library. See the results below.`;
                   output = JSON.stringify(recommendedTracks.map((track) => ({
-                    album: track.album,
                     artist: track.artistName,
-                    duration: track.duration,
                     id: track.id,
                     title: track.name,
-                    year: track.year,
-                    bpm: track.bpm,
                   })));
                 } else {
                   recommendationMessage =
@@ -790,12 +885,11 @@ export const AssistantRoute: React.FC = () => {
       }
       setAssistantLoading(false);
     } catch (error) {
-      logger.error('Assistant chat failed', { error });
+      const errorMessage = getAssistantErrorMessage(error);
+      logger.error('Assistant chat failed', { error: errorMessage });
       addMessage({
         role: 'assistant',
-        content: error instanceof Error
-          ? error.message
-          : 'Sorry, I encountered an error while processing your request.',
+        content: errorMessage,
       });
       setAssistantLoading(false);
     }

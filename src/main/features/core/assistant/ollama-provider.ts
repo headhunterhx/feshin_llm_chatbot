@@ -79,6 +79,10 @@ export class OllamaProvider implements AssistantProvider {
     async chat(options: AssistantChatOptions): Promise<AssistantChatResult> {
         const { model, keepAlive, ollamaUrl } = readAssistantSettings();
         const timeoutMs = options.timeoutMs ?? CHAT_TIMEOUT_MS;
+        const generationOptions: Record<string, number> = {
+            num_ctx: 8192, // ponytail: cap context; raise if tool rounds outgrow 8k.
+            repeat_penalty: 1.1,
+        };
 
         const body: Record<string, unknown> = {
             keep_alive: keepAlive,
@@ -96,22 +100,56 @@ export class OllamaProvider implements AssistantProvider {
                 ...(toolName ? { tool_name: toolName } : {}),
             })),
             model,
+            options: generationOptions,
+            think: false,
             stream: false,
         };
 
         if (options.tools && options.tools.length > 0) {
-            body.tools = options.tools;
+            body.tools = options.tools.map(({ description, name, parameters, type }) => ({
+                function: { description, name, parameters },
+                type,
+            }));
         }
 
-        const response = await fetch(`${baseUrl(ollamaUrl)}/api/chat`, {
-            body: JSON.stringify(body),
-            headers: { 'Content-Type': 'application/json' },
-            method: 'POST',
-            signal: AbortSignal.timeout(timeoutMs),
-        });
+        const sendChat = (requestBody: Record<string, unknown>) =>
+            fetch(`${baseUrl(ollamaUrl)}/api/chat`, {
+                body: JSON.stringify(requestBody),
+                headers: { 'Content-Type': 'application/json' },
+                method: 'POST',
+                signal: AbortSignal.timeout(timeoutMs),
+            });
+
+        let response = await sendChat(body);
+        if (!response.ok) {
+            const responseText = (await response.text()).trim();
+            if (
+                response.status === 500 &&
+                responseText.includes('prediction aborted, token repeat limit reached')
+            ) {
+                log.warn('Ollama hit its token repeat limit; retrying with stricter generation options', {
+                    model,
+                });
+                response = await sendChat({
+                    ...body,
+                    options: {
+                        ...generationOptions,
+                        num_predict: 1024,
+                        repeat_last_n: 128,
+                        repeat_penalty: 1.2,
+                        temperature: 0.4,
+                    },
+                });
+            } else {
+                const detail = responseText ? `: ${responseText.slice(0, 1000)}` : '';
+                throw new Error(`Ollama responded with HTTP ${response.status}${detail}`);
+            }
+        }
 
         if (!response.ok) {
-            throw new Error(`Ollama responded with HTTP ${response.status}`);
+            const responseText = (await response.text()).trim();
+            const detail = responseText ? `: ${responseText.slice(0, 1000)}` : '';
+            throw new Error(`Ollama retry responded with HTTP ${response.status}${detail}`);
         }
 
         const data = (await response.json()) as {
