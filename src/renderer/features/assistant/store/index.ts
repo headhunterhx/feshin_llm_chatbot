@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import type { AssistantChatMessage } from '/@/shared/types/assistant';
-import type { LibraryOverview, Song } from '/@/shared/types/domain-types';
+import type { Song } from '/@/shared/types/domain-types';
 
 interface AssistantState {
   // Chat state
@@ -10,7 +10,6 @@ interface AssistantState {
   input: string;
 
   // Tools results
-  libraryOverview: LibraryOverview | null;
   searchResults: Song[] | null;
 
   // Connection status
@@ -22,7 +21,6 @@ interface AssistantState {
   addMessage: (message: AssistantChatMessage) => void;
   setInput: (input: string) => void;
   setIsLoading: (loading: boolean) => void;
-  setLibraryOverview: (overview: LibraryOverview) => void;
   setSearchResults: (results: Song[] | null) => void;
   clearChat: () => void;
   setConnected: (connected: boolean) => void;
@@ -34,7 +32,6 @@ export const useAssistantStore = create<AssistantState>((set) => ({
   messages: [],
   isLoading: false,
   input: '',
-  libraryOverview: null,
   searchResults: null,
   isConnected: false,
   isInitializing: false,
@@ -48,14 +45,11 @@ export const useAssistantStore = create<AssistantState>((set) => ({
 
   setIsLoading: (isLoading) => set({ isLoading }),
 
-  setLibraryOverview: (libraryOverview) => set({ libraryOverview }),
-
   setSearchResults: (searchResults) => set({ searchResults }),
 
   clearChat: () => set({
     messages: [],
     input: '',
-    libraryOverview: null,
     searchResults: null
   }),
 

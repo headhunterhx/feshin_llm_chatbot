@@ -34,7 +34,7 @@ export const writeTrackTagsCache = async (
     tags: TrackTags,
 ): Promise<void> => {
     try {
-        await set<TagCacheEntry>(cacheKey(serverId, trackId), {
+        await set(cacheKey(serverId, trackId), {
             expiresAt: Date.now() + CACHE_TTL_MS,
             tags,
         });
