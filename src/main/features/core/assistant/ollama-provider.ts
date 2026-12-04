@@ -134,10 +134,11 @@ export class OllamaProvider implements AssistantProvider {
                     ...body,
                     options: {
                         ...generationOptions,
-                        num_predict: 1024,
-                        repeat_last_n: 128,
-                        repeat_penalty: 1.2,
-                        temperature: 0.4,
+                        num_predict: 512,
+                        repeat_last_n: 256,
+                        repeat_penalty: 1.3,
+                        temperature: 0.7,
+                        top_k: 40,
                     },
                 });
             } else {
@@ -148,6 +149,11 @@ export class OllamaProvider implements AssistantProvider {
 
         if (!response.ok) {
             const responseText = (await response.text()).trim();
+            if (responseText.includes('prediction aborted, token repeat limit reached')) {
+                throw new Error(
+                    `The Ollama model "${model}" repeatedly generated the same token. Try starting a new chat or selecting a different model.`,
+                );
+            }
             const detail = responseText ? `: ${responseText.slice(0, 1000)}` : '';
             throw new Error(`Ollama retry responded with HTTP ${response.status}${detail}`);
         }

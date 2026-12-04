@@ -232,7 +232,7 @@ export const AssistantRoute: React.FC = () => {
             'Treat casual requests like "something for a nighttime chill list" as playlist requests. Infer mood, energy, activity, and setting descriptors from natural language, including synonyms not listed here; examples include sad, happy, wistful, upbeat, low-energy, workout, focus, road trip, coffee shop, rainy day, late night, and sleep. For coffee shop requests, prefer jazz, bossa nova, acoustic, lo-fi, or mellow soul; for rainy days, prefer mellow acoustic, folk, ambient, or reflective indie; for late night, prefer low-energy ambient, downtempo, jazz, or lo-fi. Recognize genre and subgenre names and variants such as classical, jazz or jazzy, hip-hop or hiphop, R&B, bluegrass, electronic, and Latin. Treat these as playlist descriptors, not artist names, and preserve them in the search query. For playlist, mix, soundtrack, or mood/genre-based music requests, call search_online_playlist with only concise descriptor, genre, or artist keywords. It searches public Deezer playlists, then ListenBrainz playlists if Deezer has no matching library tracks, and returns only tracks from the connected library. ' +
             'For chill or late-night requests, prefer low-energy acoustic, ambient, downtempo, or mellow tracks. Never fill a mood playlist with random tracks, dance, or hard rock just to reach the requested count. ' +
             'Use search_tracks to supplement only when its filters match the user request. ' +
-            'For mood requests, use matching library tags; for pace requests, use bpmRange. When both are requested, require both the mood tag and BPM range for local-search matches. ' +
+            'Treat happy, sad, calm, and similar words as moods, and fast or slow as tempo preferences, not mood tags. For mood requests, use matching library tags; for pace requests, use bpmRange. When both are requested, require both the mood tag and BPM range when metadata is available. If mood tags are missing or do not match but BPM-filtered local tracks exist, return those tracks and clearly say the mood could not be verified. ' +
             'For recommendations based on the user\'s listening profile, call get_recommendations. ListenBrainz recommendations are profile-based, not seed-based, and only matching library tracks are returned. ' +
             'When asked to play tracks, call play_tracks with the matching IDs and mode now; the app will ask the user to confirm. ' +
             'Never imply online reference tracks can be played; only matching local tracks are playable. ' +
@@ -337,6 +337,12 @@ export const AssistantRoute: React.FC = () => {
           }
           const verificationLimitations = [
             onlineBpmUnavailable ? 'BPM metadata is unavailable, so tempo could not be verified' : '',
+            onlineTagMetadataUnavailable
+              ? 'mood-tag metadata is unavailable, so the public playlist reference is the mood signal'
+              : '',
+            onlineTagFilterUnmatched
+              ? 'mood tags did not match, so the public playlist reference is the mood signal'
+              : '',
             tagMetadataUnavailable ? 'mood-tag metadata is unavailable, so mood could not be verified' : '',
           ].filter(Boolean);
           const verificationNote = verificationLimitations.length > 0
@@ -423,7 +429,7 @@ export const AssistantRoute: React.FC = () => {
           (!toolCalls.length || step === 3) &&
           (!injectingOnlinePlaylist ||
             inferredGenres.length > 0 ||
-            (inferredMoodTags.length > 0 && inferredBpmRange !== undefined)) &&
+            inferredBpmRange !== undefined) &&
           !(
             shouldSearchOnlinePlaylist &&
             searchedOnlinePlaylist &&
@@ -660,7 +666,9 @@ export const AssistantRoute: React.FC = () => {
                 ? searchArgs.artists.filter((value): value is string => typeof value === 'string')
                 : [];
             const searchByDescriptors =
-              (inferredMoodTags.length > 0 || inferredGenres.length > 0) &&
+              (inferredMoodTags.length > 0 ||
+                inferredGenres.length > 0 ||
+                inferredBpmRange !== undefined) &&
               !directArtistRequest &&
               requestedArtists.length === 0 &&
               !wantsAlbumTracks;
@@ -831,22 +839,33 @@ export const AssistantRoute: React.FC = () => {
             const modelRequestedTags = Array.isArray(searchArgs.tags)
               ? searchArgs.tags.filter((tag): tag is string => typeof tag === 'string')
               : [];
-            const requestedTags = inferredMoodTags.length > 0 ? inferredMoodTags : modelRequestedTags;
+            const requestedTags = inferredMoodTags.length > 0
+              ? inferredMoodTags
+              : inferredBpmRange
+                ? []
+                : modelRequestedTags;
             appliedMoodTags = requestedTags;
             if (requestedTags.length > 0) {
               const hadTracksBeforeTagFilter = tracks.length > 0;
               const tagResult = await filterTracksByTags(server.id, tracks, requestedTags);
               const hasSceneGenreFallback = inferredGenres.length > 0 && genreIds.length > 0;
+              const hasBpmFallback = inferredBpmRange !== undefined;
               if (!tagResult.metadataAvailable) {
                 tagMetadataUnavailable = tracks.length > 0;
-                if ((inferredMoodTags.length > 0 || wantsLowEnergyPlaylist) && !hasSceneGenreFallback) {
+                if (
+                  (inferredMoodTags.length > 0 || wantsLowEnergyPlaylist) &&
+                  !hasSceneGenreFallback &&
+                  !hasBpmFallback
+                ) {
                   tracks = [];
                 }
               } else {
                 const genreMatchedTracks = tracks;
                 tracks = tagResult.tracks;
                 tagFilterUnmatched = tracks.length === 0 && hadTracksBeforeTagFilter;
-                if (tagFilterUnmatched && hasSceneGenreFallback) tracks = genreMatchedTracks;
+                if (tagFilterUnmatched && (hasSceneGenreFallback || hasBpmFallback)) {
+                  tracks = genreMatchedTracks;
+                }
               }
             }
             const hasRelevantLocalFilters =
@@ -952,9 +971,6 @@ export const AssistantRoute: React.FC = () => {
                     localMatches.length > 0 && localMatches.every((track) => track.bpm === null);
                   onlineBpmFilterUnmatched =
                     tracksBeforeBpmFilter > 0 && localMatches.length === 0;
-                  if (inferredMoodTags.length > 0) {
-                    localMatches = localMatches.filter((track) => track.bpm !== null);
-                  }
                 }
                 if (inferredMoodTags.length > 0) {
                   const tracksBeforeTagFilter = localMatches.length;
@@ -965,11 +981,14 @@ export const AssistantRoute: React.FC = () => {
                   );
                   if (!tagResult.metadataAvailable) {
                     onlineTagMetadataUnavailable = localMatches.length > 0;
-                    localMatches = [];
                   } else {
+                    const bpmMatchedTracks = localMatches;
                     localMatches = tagResult.tracks;
                     onlineTagFilterUnmatched =
                       localMatches.length === 0 && tracksBeforeTagFilter > 0;
+                    if (onlineTagFilterUnmatched && inferredBpmRange) {
+                      localMatches = bpmMatchedTracks;
+                    }
                   }
                 }
                 localMatches = localMatches

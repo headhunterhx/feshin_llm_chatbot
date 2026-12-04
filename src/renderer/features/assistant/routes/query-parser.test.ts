@@ -16,6 +16,7 @@ describe('style-based music requests', () => {
     'play me some sad songs',
     'play happy music',
     'find slow songs',
+    'play fast songs',
     'put on some workout songs',
     'give me something uplifting to play',
     'play something wistful',
@@ -47,6 +48,7 @@ describe('style-based music requests', () => {
     ['play happy music', [80, 150]],
     ['find slow songs', [50, 85]],
     ['play workout music', [120, 170]],
+    ['play fast songs', [105, 160]],
     ['play happy workout music', [120, 150]],
     ['recommend coffee shop music', [60, 110]],
     ['suggest songs for rainy days', [55, 100]],
@@ -58,8 +60,12 @@ describe('style-based music requests', () => {
   });
 
   it('uses mood tag candidates separately from tempo descriptors', () => {
+    expect(getMoodTagCandidates('play happy songs')).toContain('happy');
+    expect(getMoodTagCandidates('play sad songs')).toContain('sad');
+    expect(getMoodTagCandidates('play fast songs')).toEqual([]);
     expect(getMoodTagCandidates('play me some sad slow songs')).toContain('sad');
     expect(getMoodTagCandidates('play me some sad slow songs')).not.toContain('slow');
+    expect(getMoodTagCandidates('play some slow songs')).toEqual([]);
     expect(getMoodTagCandidates('play happy workout music')).toContain('happy');
     expect(getMoodTagCandidates('play happy workout music')).toContain('workout');
   });
