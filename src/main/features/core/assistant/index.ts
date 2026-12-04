@@ -1,23 +1,15 @@
+import type { AssistantChatOptions, AssistantSettings } from '/@/shared/types/assistant';
+
 import { ipcMain } from 'electron';
 
-import log from '/@/main/logger';
-import type {
-    AssistantChatOptions,
-    AssistantChatResult,
-    AssistantSettings,
-} from '/@/shared/types/assistant';
-
-import {
-    OllamaProvider,
-    readAssistantSettings,
-    writeAssistantSettings,
-} from './ollama-provider';
-import { fetchOnlinePlaylistReference } from './deezer-playlists';
 import { fetchSimilarArtistNames } from './deezer-artists';
+import { fetchOnlinePlaylistReference } from './deezer-playlists';
 import { fetchListenBrainzRecommendations } from './listenbrainz';
 import { fetchListenBrainzPlaylistReference } from './listenbrainz-playlists';
-
+import { OllamaProvider, readAssistantSettings, writeAssistantSettings } from './ollama-provider';
 import { ALL_TOOLS } from './tools';
+
+import log from '/@/main/logger';
 import './tools';
 
 const provider = new OllamaProvider();
@@ -125,18 +117,15 @@ ipcMain.handle(
     },
 );
 
-ipcMain.handle(
-    'assistant-similar-artist-search',
-    async (_event, artist: unknown) => {
-        if (typeof artist !== 'string' || !artist.trim() || artist.trim().length > 100) {
-            throw new Error('A similar-artist search requires an artist name up to 100 characters');
-        }
+ipcMain.handle('assistant-similar-artist-search', async (_event, artist: unknown) => {
+    if (typeof artist !== 'string' || !artist.trim() || artist.trim().length > 100) {
+        throw new Error('A similar-artist search requires an artist name up to 100 characters');
+    }
 
-        try {
-            return await fetchSimilarArtistNames(artist.trim());
-        } catch (error) {
-            log.warn('Similar artist lookup failed', { error: String(error) });
-            throw new Error(error instanceof Error ? error.message : String(error));
-        }
-    },
-);
+    try {
+        return await fetchSimilarArtistNames(artist.trim());
+    } catch (error) {
+        log.warn('Similar artist lookup failed', { error: String(error) });
+        throw new Error(error instanceof Error ? error.message : String(error));
+    }
+});

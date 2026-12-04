@@ -1,18 +1,16 @@
 import { randomUUID } from 'crypto';
 
+import { store } from '../settings';
+
 import log from '/@/main/logger';
 import {
-    type AssistantChatMessage,
     type AssistantChatOptions,
     type AssistantChatResult,
+    type AssistantProvider,
     type AssistantSettings,
     type AssistantStatus,
     type AssistantToolCall,
-    type AssistantToolDefinition,
-    type AssistantProvider,
 } from '/@/shared/types/assistant';
-
-import { store } from '../settings';
 
 const STATUS_TIMEOUT_MS = 1500;
 const CHAT_TIMEOUT_MS = 120000;
@@ -56,28 +54,8 @@ const baseUrl = (url: string) => {
 };
 
 export class OllamaProvider implements AssistantProvider {
-    async getStatus(): Promise<AssistantStatus> {
-        const { ollamaUrl } = readAssistantSettings();
-
-        try {
-            const response = await fetch(`${baseUrl(ollamaUrl)}/api/version`, {
-                method: 'GET',
-                signal: AbortSignal.timeout(STATUS_TIMEOUT_MS),
-            });
-
-            if (!response.ok) {
-                return 'offline';
-            }
-
-            return 'online';
-        } catch (error) {
-            log.debug('Ollama status check failed', { error: String(error) });
-            return 'offline';
-        }
-    }
-
     async chat(options: AssistantChatOptions): Promise<AssistantChatResult> {
-        const { model, keepAlive, ollamaUrl } = readAssistantSettings();
+        const { keepAlive, model, ollamaUrl } = readAssistantSettings();
         const timeoutMs = options.timeoutMs ?? CHAT_TIMEOUT_MS;
         const generationOptions: Record<string, number> = {
             num_ctx: 8192, // ponytail: cap context; raise if tool rounds outgrow 8k.
@@ -101,8 +79,8 @@ export class OllamaProvider implements AssistantProvider {
             })),
             model,
             options: generationOptions,
-            think: false,
             stream: false,
+            think: false,
         };
 
         if (options.tools && options.tools.length > 0) {
@@ -127,9 +105,12 @@ export class OllamaProvider implements AssistantProvider {
                 response.status === 500 &&
                 responseText.includes('prediction aborted, token repeat limit reached')
             ) {
-                log.warn('Ollama hit its token repeat limit; retrying with stricter generation options', {
-                    model,
-                });
+                log.warn(
+                    'Ollama hit its token repeat limit; retrying with stricter generation options',
+                    {
+                        model,
+                    },
+                );
                 response = await sendChat({
                     ...body,
                     options: {
@@ -159,13 +140,13 @@ export class OllamaProvider implements AssistantProvider {
         }
 
         const data = (await response.json()) as {
+            eval_count?: number;
             message?: {
                 content?: string;
                 tool_calls?: { function: { arguments: unknown; name: string } }[];
             };
             model?: string;
             prompt_eval_count?: number;
-            eval_count?: number;
         };
 
         const toolCalls: AssistantToolCall[] = (data.message?.tool_calls ?? []).map((call) => {
@@ -209,5 +190,25 @@ export class OllamaProvider implements AssistantProvider {
                       }
                     : undefined,
         };
+    }
+
+    async getStatus(): Promise<AssistantStatus> {
+        const { ollamaUrl } = readAssistantSettings();
+
+        try {
+            const response = await fetch(`${baseUrl(ollamaUrl)}/api/version`, {
+                method: 'GET',
+                signal: AbortSignal.timeout(STATUS_TIMEOUT_MS),
+            });
+
+            if (!response.ok) {
+                return 'offline';
+            }
+
+            return 'online';
+        } catch (error) {
+            log.debug('Ollama status check failed', { error: String(error) });
+            return 'offline';
+        }
     }
 }

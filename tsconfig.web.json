@@ -11,6 +11,10 @@
     "src/remote/**/*",
     "package.json"
   ],
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx"
+  ],
   "compilerOptions": {
     "composite": true,
     "jsx": "react-jsx",
