@@ -108,7 +108,7 @@ export const store = new Store<any>({
     defaults: {
         assistant_enabled: false,
         assistant_ollama_keep_alive: '5m',
-        assistant_ollama_model: 'qwen3:14b',
+        assistant_ollama_model: 'qwen3.8:latest',
         assistant_ollama_url: 'http://localhost:11434',
         disable_auto_updates: false,
         enableNeteaseTranslation: false,

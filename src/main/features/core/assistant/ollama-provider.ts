@@ -14,6 +14,7 @@ import {
 
 const STATUS_TIMEOUT_MS = 1500;
 const CHAT_TIMEOUT_MS = 120000;
+const DEFAULT_MODEL = 'qwen3.8:latest';
 
 const SETTINGS_KEYS = {
     enabled: 'assistant_enabled',
@@ -23,10 +24,16 @@ const SETTINGS_KEYS = {
 };
 
 export const readAssistantSettings = (): AssistantSettings => {
+    const storedModel = String(store.get(SETTINGS_KEYS.model) ?? DEFAULT_MODEL);
+    const model = storedModel === 'qwen3:14b' ? DEFAULT_MODEL : storedModel;
+    if (model !== storedModel) {
+        store.set(SETTINGS_KEYS.model, model);
+    }
+
     return {
         enabled: store.get(SETTINGS_KEYS.enabled) === true,
         keepAlive: String(store.get(SETTINGS_KEYS.keepAlive) ?? '5m'),
-        model: String(store.get(SETTINGS_KEYS.model) ?? 'qwen3:14b'),
+        model,
         ollamaUrl: String(store.get(SETTINGS_KEYS.url) ?? 'http://localhost:11434'),
     };
 };
