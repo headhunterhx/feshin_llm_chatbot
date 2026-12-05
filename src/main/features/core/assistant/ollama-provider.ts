@@ -25,7 +25,7 @@ const SETTINGS_KEYS = {
 
 export const readAssistantSettings = (): AssistantSettings => {
     const storedModel = String(store.get(SETTINGS_KEYS.model) ?? DEFAULT_MODEL);
-    const model = storedModel === 'qwen3:14b' ? DEFAULT_MODEL : storedModel;
+    const model = ['qwen3:14b', 'qwen4'].includes(storedModel) ? DEFAULT_MODEL : storedModel;
     if (model !== storedModel) {
         store.set(SETTINGS_KEYS.model, model);
     }
